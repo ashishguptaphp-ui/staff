@@ -138,17 +138,17 @@ class DistrictSuperintendentController extends AppController
             'resubmission' => 0
         ];
 
+        $districtSansthaCodes = $this->fetchTable('Sansthas')->find()
+        ->select(['code'])
+        ->where(['district_code' => (int)$this->dcode]);
+
         $advertisementStatusRows = $postAdvertisementTable->find()
             ->select([
                 'status' => 'PostAdvertisement.status',
                 'count' => $postAdvertisementTable->find()->func()->count('PostAdvertisement.id')
             ])
-            ->innerJoin(
-                ['Sansthas' => 'sansthas'],
-                'Sansthas.code = PostAdvertisement.institution_code'
-            )
             ->where([
-                //'Sansthas.district_code' => (int)$this->dcode
+               'PostAdvertisement.institution_code IN' => $districtSansthaCodes
             ])
             ->group(['PostAdvertisement.status'])
             ->all();
@@ -896,7 +896,7 @@ class DistrictSuperintendentController extends AppController
         $postWorkingTable = $this->fetchTable('PostWorking');
 
         $postAdvertisementTable = $this->fetchTable('PostAdvertisement');
-        $ng2g = $postAdvertisementTable->getAdvertisementList();
+        $ng2g = $postAdvertisementTable->getAdvertisementdistrictList(null, null, null, (int)$this->dcode);       
 
         
        
@@ -1314,6 +1314,10 @@ class DistrictSuperintendentController extends AppController
               
         $postAdvertisementVacanciesTable = $this->fetchTable('PostAdvertisementVacancies');
 
+        $districtSansthaCodes = $this->fetchTable('Sansthas')->find()
+            ->select(['code'])
+            ->where(['district_code' => (int)$this->dcode]);
+
         $ng2g = $postAdvertisementVacanciesTable->find()
             ->select([
                 'id' => 'PostAdvertisementVacancies.id',
@@ -1340,8 +1344,8 @@ class DistrictSuperintendentController extends AppController
             )
             ->where([
                 'PostAdvertisement.status' => 'approved',
-                //'PostAdvertisement.institution_code' => $this->username
-                'SOA.id IS NOT' => null
+                'SOA.id IS NOT' => null,
+                'PostAdvertisement.institution_code IN' => $districtSansthaCodes
             ])
             ->order([
                 'PostAdvertisement.created_at' => 'DESC',

@@ -749,11 +749,14 @@
                 <th>Action</th>
             </tr>
             </thead>
-            <tbody>                        
+            <tbody>  
+                 <?php if (count($ng2g) === 0): ?>
+                    <tr>
+                        <td colspan="5" class="text-center text-muted">No records found.</td>
+                    </tr>
+                <?php else: ?>                      
                 <?php 
-                $idx =1;
-                //dd($staffs);
-                
+                $idx =1;                
                 foreach ($ng2g as $post): 
 
                     if($post->post_type == 1){
@@ -792,7 +795,7 @@
                     <td><?= h($idx++) ?></td>
                    
                     <td>
-                        <?= h($post->post_name) ?>
+                        <?= h($post->post_name) ?> <?= h($post->id) ?>
                     </td>
                                      
                     <td>
@@ -849,6 +852,7 @@
                     </td>
                 </tr>
                 <?php endforeach; ?>
+                <?php endif; ?>
             </tbody>
         </table>
        

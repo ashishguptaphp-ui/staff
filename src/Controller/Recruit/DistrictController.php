@@ -242,17 +242,17 @@ class DistrictController extends AppController
             'resubmission' => 0
         ];
 
+        $districtSansthaCodes = $this->fetchTable('Sansthas')->find()
+            ->select(['code'])
+            ->where(['district_code' => (int)$this->dcode]);
+
         $advertisementStatusRows = $postAdvertisementTable->find()
             ->select([
                 'status' => 'PostAdvertisement.status',
                 'count' => $postAdvertisementTable->find()->func()->count('PostAdvertisement.id')
             ])
-            ->innerJoin(
-                ['Sansthas' => 'sansthas'],
-                'Sansthas.code = PostAdvertisement.institution_code'
-            )
             ->where([
-                //'Sansthas.district_code' => (int)$this->dcode
+                'PostAdvertisement.institution_code IN' => $districtSansthaCodes
             ])
             ->group(['PostAdvertisement.status'])
             ->all();
@@ -1161,7 +1161,7 @@ class DistrictController extends AppController
     }
 
 
-     public function advertisementList()
+    public function advertisementList()
     {
       
         $districtTable = TableRegistry::getTableLocator()->get('Districts');
@@ -1188,11 +1188,7 @@ class DistrictController extends AppController
         $postWorkingTable = $this->fetchTable('PostWorking');
 
         $postAdvertisementTable = $this->fetchTable('PostAdvertisement');
-        $ng2g = $postAdvertisementTable->getAdvertisementList();
-
-        
-       
-       
+        $ng2g = $postAdvertisementTable->getAdvertisementdistrictList(null, null, null, (int)$this->dcode);
 
         $ddovacantTable = $this->fetchTable('DdoVacantMaster');    
         $PostAdvertisementVacanciesTable = $this->fetchTable('PostAdvertisementVacancies');
@@ -2578,7 +2574,11 @@ private function generateAdvertisementRejectPdf($appId, $rejectReason): ?string
               
         $postAdvertisementVacanciesTable = $this->fetchTable('PostAdvertisementVacancies');
 
-     
+        $districtSansthaCodes = $this->fetchTable('Sansthas')->find()
+            ->select(['code'])
+            ->where(['district_code' => (int)$this->dcode]);
+
+    
 
         $ng2g = $postAdvertisementVacanciesTable->find()
             ->select([
@@ -2598,7 +2598,12 @@ private function generateAdvertisementRejectPdf($appId, $rejectReason): ?string
             ])
             ->leftJoin(
                 ['SOA' => 'staff_onboarding_appointments'],
-                'CAST(SOA.staff_id AS TEXT) = CAST(PostAdvertisementVacancies.id AS TEXT)'
+                'CAST(SOA.staff_id AS TEXT) = CAST(PostAdvertisementVacancies.id AS TEXT)
+                    AND SOA.id = (
+                        SELECT MAX(SOA_latest.id)
+                        FROM staff_onboarding_appointments AS SOA_latest
+                        WHERE CAST(SOA_latest.staff_id AS TEXT) = CAST(PostAdvertisementVacancies.id AS TEXT)
+                    )'
             )
             ->innerJoin(
                 ['PostAdvertisement' => 'post_advertisement'],
@@ -2606,8 +2611,8 @@ private function generateAdvertisementRejectPdf($appId, $rejectReason): ?string
             )
             ->where([
                 'PostAdvertisement.status' => 'approved',
-                 'SOA.id IS NOT' => null
-                //'PostAdvertisement.institution_code' => $this->username
+                'SOA.id IS NOT' => null,
+                'PostAdvertisement.institution_code IN' => $districtSansthaCodes                
             ])
             ->order([
                 'PostAdvertisement.created_at' => 'DESC',
