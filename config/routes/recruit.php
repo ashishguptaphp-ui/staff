@@ -48,6 +48,16 @@ $routes->prefix('Recruit', function (RouteBuilder $routes) {
         'action' => 'unifiedDataIntegration'
     ]);
 
+    $routes->connect('/sanstha/nonteaching-working-posts', [
+        'controller' => 'Sanstha',
+        'action' => 'nonteachingWorkingPosts'
+    ]);
+
+    $routes->connect('/sanstha/nonteaching-sanctioned-posts', [
+        'controller' => 'Sanstha',
+        'action' => 'nonteachingSanctionedPosts'
+    ]);
+
     $routes->connect(
             '/sanstha/advertisement-list',
             [

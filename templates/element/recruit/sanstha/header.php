@@ -70,6 +70,33 @@ function isActiveMenu($controller, $action, $currentController, $currentAction, 
         </li>
 
         <li class="nav-item">
+            <a class="nav-link" 
+            <?= isActiveMenu(
+            'Sanstha',
+            'nonteaching-working-posts',
+            $currentController,
+            $currentAction,
+            $currentPrefix
+           ) ?>"
+            href="<?= $this->Url->build(["controller" => "sanstha", "action" => "nonteaching-working-posts"]); ?>">
+            📚कार्यरत पोस्ट</a>
+          </li>
+
+        <li class="nav-item">
+          <a class="nav-link <?= isActiveMenu(
+              'Sanstha',
+              'nonteachingSanctionedPosts',
+              $currentController,
+              $currentAction,
+              $currentPrefix
+          ) ?>" href="<?= $this->Url->build([
+              'prefix' => 'Recruit',
+              'controller' => 'Sanstha',
+              'action' => 'nonteachingSanctionedPosts'
+          ]); ?>">📋 मंजूर पदे</a>
+        </li>
+
+        <li class="nav-item">
          <a class="nav-link <?= isActiveMenu(
             'Sanstha',
             'advertisementVacantPostList',

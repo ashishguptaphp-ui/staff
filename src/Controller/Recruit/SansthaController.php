@@ -519,12 +519,92 @@ class SansthaController extends AppController
         $schools = $schoolsTable->find()->where(['sanstha_code' => $this->username])
             ->all();
 
-
         $this->set('schools', $schools);
-     
+    }
 
+    public function nonteachingWorkingPosts()
+    {
+        $this->Authorization->skipAuthorization();
+        $this->viewBuilder()->setLayout('recruit-sanstha');
 
-        //$this->render('/Headmaster/dashboard');
+        $summaryTable = TableRegistry::getTableLocator()
+            ->get('NonteachingWorkingPostSummaries');
+
+        $workingPostSummary = $summaryTable->find()
+            ->where(['sanstha_code' => $this->username])
+            ->contain([
+                'NonteachingWorkingPostUdises' => [
+                    'NonteachingWorkingPostSchools' => [
+                        'NonteachingWorkingPostDetails'
+                    ]
+                ]
+            ])
+            ->first();
+
+        $workingPostSchools = [];
+        if ($workingPostSummary) {
+            foreach ($workingPostSummary->nonteaching_working_post_udises as $udise) {
+                foreach ($udise->nonteaching_working_post_schools as $school) {
+                    $workingPostSchools[] = [
+                        'udise' => $udise->udise,
+                        'school' => $school,
+                        'posts' => $school->nonteaching_working_post_details
+                    ];
+                }
+            }
+        }
+
+        $this->set('workingPostSummary', $workingPostSummary);
+        $this->set('workingPostSchools', $workingPostSchools);
+    }
+
+    public function nonteachingSanctionedPosts()
+    {
+        $this->Authorization->skipAuthorization();
+        $this->viewBuilder()->setLayout('recruit-sanstha');
+
+        $connection = ConnectionManager::get('default');
+        $sanctionedPostRows = $connection->execute(
+            '
+                SELECT
+                    n.schcd,
+                    n.school_name,
+                    n.ac_year,
+                    n.postid,
+                    COALESCE(pm.post_desc, n.postid::text) AS post_name,
+                    n.sanctioned_aided,
+                    n.sanch_manyata_date_sec,
+                    n.non_teaching_sm_date
+                FROM nonteaching_sanch_post_master n
+                LEFT JOIN nonteaching_post_master pm
+                    ON pm.post_type = n.posttype
+                    AND pm.post_id = n.postid
+                WHERE EXISTS (
+                    SELECT 1
+                    FROM schools s
+                    WHERE s.udise_code::text = n.schcd
+                        AND s.sanstha_code = :sanstha_code
+                )
+                ORDER BY n.school_name, n.schcd, n.ac_year, post_name
+            ',
+            ['sanstha_code' => $this->username]
+        )->fetchAll('assoc');
+
+        $sanctionedPostsBySchool = [];
+        foreach ($sanctionedPostRows as $post) {
+            $schoolCode = (string)$post['schcd'];
+            if (!isset($sanctionedPostsBySchool[$schoolCode])) {
+                $sanctionedPostsBySchool[$schoolCode] = [
+                    'schcd' => $schoolCode,
+                    'school_name' => $post['school_name'],
+                    'posts' => []
+                ];
+            }
+
+            $sanctionedPostsBySchool[$schoolCode]['posts'][] = $post;
+        }
+
+        $this->set('sanctionedPostsBySchool', $sanctionedPostsBySchool);
     }
 
     
