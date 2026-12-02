@@ -40,14 +40,34 @@ function isActiveMenu($controller, $action, $currentController, $currentAction, 
 
 
 <!-- ✅ NAVBAR -->
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-  <div class="container-fluid">
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
-      <span class="navbar-toggler-icon"></span>
-    </button>
+<style>
+  .sanstha-navbar .navbar-nav {
+    flex-wrap: wrap;
+    gap: 0.15rem 0.25rem;
+    width: 100%;
+  }
 
-    <div class="collapse navbar-collapse" id="mainNavbar">
-      <ul class="navbar-nav me-auto mb-2 mb-lg-0" style="width:99%;">
+  .sanstha-navbar .nav-link {
+    white-space: nowrap;
+    padding-left: 0.65rem;
+    padding-right: 0.65rem;
+  }
+
+  .sanstha-navbar .logout-item {
+    margin-left: auto;
+  }
+
+  @media (min-width: 1400px) {
+    .sanstha-navbar .navbar-nav {
+      align-items: center;
+    }
+  }
+</style>
+
+<nav class="navbar navbar-expand navbar-dark bg-dark sanstha-navbar">
+  <div class="container-fluid">
+    <div class="navbar-collapse">
+      <ul class="navbar-nav w-100">
 
         <li class="nav-item">
           <a class="nav-link <?= isActiveMenu(
@@ -70,15 +90,17 @@ function isActiveMenu($controller, $action, $currentController, $currentAction, 
         </li>
 
         <li class="nav-item">
-            <a class="nav-link" 
-            <?= isActiveMenu(
-            'Sanstha',
-            'nonteaching-working-posts',
-            $currentController,
-            $currentAction,
-            $currentPrefix
-           ) ?>"
-            href="<?= $this->Url->build(["controller" => "sanstha", "action" => "nonteaching-working-posts"]); ?>">
+            <a class="nav-link <?= isActiveMenu(
+                'Sanstha',
+                'nonteachingWorkingPosts',
+                $currentController,
+                $currentAction,
+                $currentPrefix
+            ) ?>" href="<?= $this->Url->build([
+                'prefix' => 'Recruit',
+                'controller' => 'Sanstha',
+                'action' => 'nonteachingWorkingPosts'
+            ]); ?>">
             📚कार्यरत पोस्ट</a>
           </li>
 
@@ -94,6 +116,20 @@ function isActiveMenu($controller, $action, $currentController, $currentAction, 
               'controller' => 'Sanstha',
               'action' => 'nonteachingSanctionedPosts'
           ]); ?>">📋 मंजूर पदे</a>
+        </li>
+
+        <li class="nav-item">
+          <a class="nav-link <?= isActiveMenu(
+              'Sanstha',
+              'schoolPostStrength',
+              $currentController,
+              $currentAction,
+              $currentPrefix
+          ) ?>" href="<?= $this->Url->build([
+              'prefix' => 'Recruit',
+              'controller' => 'Sanstha',
+              'action' => 'schoolPostStrength'
+          ]); ?>">📊 पद स्थिती</a>
         </li>
 
         <li class="nav-item">
@@ -128,7 +164,7 @@ function isActiveMenu($controller, $action, $currentController, $currentAction, 
           </li>
 
 
-        <li class="nav-item ms-auto">
+        <li class="nav-item logout-item">
           <a class="nav-link text-warning" href="<?= $this->Url->build(['controller' => 'Recruit', 'action' => 'logout']); ?>">
             <i class="fas fa-sign-out-alt me-1"></i> बाहेर पडा (Logout)
           </a>

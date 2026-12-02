@@ -58,6 +58,11 @@ $routes->prefix('Recruit', function (RouteBuilder $routes) {
         'action' => 'nonteachingSanctionedPosts'
     ]);
 
+    $routes->connect('/sanstha/school-post-strength', [
+        'controller' => 'Sanstha',
+        'action' => 'schoolPostStrength'
+    ]);
+
     $routes->connect('/sanstha/sync-nonteaching-sanctioned-posts', [
         'controller' => 'SanchApi',
         'action' => 'syncNonteachingSanctionedPosts'
