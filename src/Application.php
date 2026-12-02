@@ -217,6 +217,7 @@ class Application extends BaseApplication implements
                 '/services/',
                 '/users/login',
                 '/api/',
+                '/recruit/sanstha-shalarth/sync-nonteaching-working-post',
             ];
             
             foreach ($skipPaths as $skipPath) {

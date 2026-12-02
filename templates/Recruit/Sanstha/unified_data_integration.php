@@ -213,6 +213,26 @@
     }
 </style>
 
+<div class="school-card" style="margin-bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
+
+    <div style="display: flex; gap: 8px;">
+        <button type="button" class="data-sync-btn sync-nonteaching-working-post" data-prefix="P">
+            <i class="fa-solid fa-arrows-rotate"></i>
+            <span>Sync All Non-Teaching Working Posts (P)</span>
+        </button>
+        <button type="button" class="data-sync-btn sync-nonteaching-working-post" data-prefix="S">
+            <i class="fa-solid fa-arrows-rotate"></i>
+            <span>Sync All Non-Teaching Working Posts (S)</span>
+        </button>
+        <button type="button" class="data-sync-btn sync-nonteaching-working-post" data-prefix="HS">
+            <i class="fa-solid fa-arrows-rotate"></i>
+            <span>Sync All Non-Teaching Working Posts (HS)</span>
+        </button>
+    </div>
+
+    <span id="nonteaching-sync-message" role="status" aria-live="polite"></span>
+
+</div>
 
 <div class="school-card">
    
@@ -255,6 +275,48 @@
    
   <script>
         $(document).ready(function() {
+
+          $('.sync-nonteaching-working-post').on('click', function() {
+            const button = this;
+            const originalContent = button.innerHTML;
+            const message = $('#nonteaching-sync-message');
+            const prefix = button.getAttribute('data-prefix');
+
+            button.disabled = true;
+            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing all data...';
+            message.text('').removeClass('text-danger text-success');
+
+            $.ajax({
+              url: '<?= $this->Url->build(["prefix" => "Recruit", "controller" => "SansthaShalarth", "action" => "syncNonteachingWorkingPost"]); ?>',
+              type: 'POST',
+              contentType: 'application/json',
+              dataType: 'json',
+              headers: {
+                'X-CSRF-Token': $('meta[name="csrfToken"]').attr('content')
+              },
+              data: JSON.stringify({ prefix: prefix }),
+              success: function(response) {
+                const data = response.data || {};
+                message.text(
+                  response.message + ' (' +
+                  (data.udise_count || 0) + ' UDISEs, ' +
+                  (data.school_count || 0) + ' schools, ' +
+                  (data.post_count || 0) + ' posts)'
+                ).addClass('text-success');
+              },
+              error: function(xhr) {
+                const response = xhr.responseJSON || {};
+                const errorMessage = response.message || 'Unable to synchronize non-teaching working posts.';
+                const errorDetail = response.error ? ' (' + response.error + ')' : '';
+                message.text(errorMessage + errorDetail)
+                  .addClass('text-danger');
+              },
+              complete: function() {
+                button.disabled = false;
+                button.innerHTML = originalContent;
+              }
+            });
+          });
           
           startSync = function (element) {            
             mode = element.getAttribute('data-mode');            

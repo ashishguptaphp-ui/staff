@@ -67,6 +67,11 @@ return [
             'locales' => [RESOURCES . 'locales' . DS],
         ],
     ],
+    'WorkingShalarthEmployeeApi' => [
+        'url' => env('WORKING_SHALARTH_EMPLOYEE_API_URL'),
+        'token' => env('WORKING_SHALARTH_EMPLOYEE_API_TOKEN'),
+        'timeout' => (int)env('WORKING_SHALARTH_EMPLOYEE_API_TIMEOUT', 60),
+    ],
 
     /*
      * Security and encryption configuration
