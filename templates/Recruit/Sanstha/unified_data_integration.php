@@ -248,27 +248,29 @@
         </thead>
         <tbody>
            
-            <?php 
-                foreach ($schools as $s){
-                 
-
-                  $btnSanch = '<button class="data-sync-btn" data-udise="'.$s->udise_code.'" data-mode="sanction" data-id="sanction_'.$s->udise_code.'" onclick="startSync(this)">'.
-                                    '<i class="fa-solid fa-arrows-rotate"></i>'.
-                                    '<span>SyncNow</span>'.
-                                '</button>';
-
-
-                 
-
-                  echo '<tr>
-                                <td>'.$s->udise_code.'</td>
-                                <td>'.$s->school_name.'</td>
-                                <td style="text-align:center;">'.$btnSanch .'</td>
-                            </tr>';
-                }
-            ?>
-
-           
+            <?php foreach ($schools as $s): ?>
+                <tr>
+                    <td><?= h($s->udise_code) ?></td>
+                    <td><?= h($s->school_name) ?></td>
+                    <td class="text-center">
+                        <button type="button" class="data-sync-btn"
+                                data-udise="<?= h($s->udise_code) ?>"
+                                data-mode="sanction"
+                                data-id="sanction_<?= h($s->udise_code) ?>"
+                                onclick="startSync(this)">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                            <span>SyncNow</span>
+                        </button>
+                        <button type="button" class="data-sync-btn sync-sanctioned-posts mt-3"
+                                data-school-code="<?= h($s->udise_code) ?>"
+                                data-ac-year="2024-25">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                            <span>Sync Sanctioned Posts (2024-25)</span>
+                        </button>
+                        <span class="sync-sanctioned-post-message d-block mt-1" role="status" aria-live="polite"></span>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
         </tbody>
     </table>
 </div>
@@ -309,6 +311,46 @@
                 const errorMessage = response.message || 'Unable to synchronize non-teaching working posts.';
                 const errorDetail = response.error ? ' (' + response.error + ')' : '';
                 message.text(errorMessage + errorDetail)
+                  .addClass('text-danger');
+              },
+              complete: function() {
+                button.disabled = false;
+                button.innerHTML = originalContent;
+              }
+            });
+          });
+
+          $('.sync-sanctioned-posts').on('click', function() {
+            const button = this;
+            const originalContent = button.innerHTML;
+            const message = $(button).siblings('.sync-sanctioned-post-message');
+            button.disabled = true;
+            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing...';
+            message.text('').removeClass('text-danger text-success');
+
+            $.ajax({
+              url: '<?= $this->Url->build([
+                "prefix" => "Recruit",
+                "controller" => "SanchApi",
+                "action" => "syncNonteachingSanctionedPosts"
+              ]); ?>',
+              type: 'POST',
+              contentType: 'application/json',
+              dataType: 'json',
+              headers: {
+                'X-CSRF-Token': $('meta[name="csrfToken"]').attr('content')
+              },
+              data: JSON.stringify({
+                school_code: button.getAttribute('data-school-code'),
+                ac_year: button.getAttribute('data-ac-year')
+              }),
+              success: function(response) {
+                const postCount = response.data ? response.data.post_count : 0;
+                message.text(response.message + ' (' + postCount + ' posts)').addClass('text-success');
+              },
+              error: function(xhr) {
+                const response = xhr.responseJSON || {};
+                message.text(response.message || 'Unable to synchronize sanctioned posts.')
                   .addClass('text-danger');
               },
               complete: function() {

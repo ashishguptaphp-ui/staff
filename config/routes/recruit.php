@@ -58,6 +58,11 @@ $routes->prefix('Recruit', function (RouteBuilder $routes) {
         'action' => 'nonteachingSanctionedPosts'
     ]);
 
+    $routes->connect('/sanstha/sync-nonteaching-sanctioned-posts', [
+        'controller' => 'SanchApi',
+        'action' => 'syncNonteachingSanctionedPosts'
+    ]);
+
     $routes->connect(
             '/sanstha/advertisement-list',
             [
