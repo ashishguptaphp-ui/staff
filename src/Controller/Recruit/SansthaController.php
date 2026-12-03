@@ -3717,7 +3717,6 @@ public function saveStaffOnboarding()
             $data['vacancies'] ?? [];
         $schoolLevel = $data['school_level'] ?? null;
             
-       
           if (empty($vacancies)) {
 
                 return $this->response
@@ -4891,8 +4890,51 @@ public function processVacacySinglePublish(){
         $vacancies =
             $data['vacancies'] ?? [];
         $schoolLevel = $data['school_level'] ?? null;
+
+        $requiredFiles = [
+            'advApprovelFile' => 'adv_approval',
+            'advertisementFile' => 'advertisement',
+        ];
+        $uploadedFiles = [];
+        foreach ($requiredFiles as $field => $documentType) {
+            $file = $data[$field] ?? null;
+            if (!$file instanceof \Psr\Http\Message\UploadedFileInterface || $file->getError() !== UPLOAD_ERR_OK) {
+                return $this->response
+                    ->withType('application/json')
+                    ->withStatus(400)
+                    ->withStringBody(json_encode([
+                        'success' => false,
+                        'message' => 'Please upload the required PDF: ' . $field
+                    ]));
+            }
+
+            $fileSize = (int)$file->getSize();
+            $tmpPath = (string)$file->getStream()->getMetadata('uri');
+            $header = is_file($tmpPath) ? file_get_contents($tmpPath, false, null, 0, 1024) : false;
+            $mimeType = is_file($tmpPath) ? (new \finfo(FILEINFO_MIME_TYPE))->file($tmpPath) : false;
+            if (
+                $fileSize < 1 ||
+                $fileSize > 2 * 1024 * 1024 ||
+                $header === false ||
+                strpos($header, '%PDF-') === false ||
+                $mimeType !== 'application/pdf'
+            ) {
+                return $this->response
+                    ->withType('application/json')
+                    ->withStatus(400)
+                    ->withStringBody(json_encode([
+                        'success' => false,
+                        'message' => 'Each required document must be a valid PDF no larger than 2 MB: ' . $field
+                    ]));
+            }
+
+            $uploadedFiles[$field] = [
+                'size' => $fileSize,
+                'tmp_path' => $tmpPath,
+                'document_type' => $documentType,
+            ];
+        }
             
-       
           if (empty($vacancies)) {
 
                 return $this->response
@@ -4913,6 +4955,42 @@ public function processVacacySinglePublish(){
                     'message' => 'Select a valid school level.'
                 ]));
         }
+
+        $storedFileKeys = [];
+        $storage = null;
+        try {
+            $config = Configure::read('ESDL');
+            $bucketPath = $config['mode'] . '/staff/post_advertisement';
+            $storage = new EsdlStorageService();
+            foreach ($uploadedFiles as $field => $upload) {
+                $renamedFile = new UploadedFile(
+                    $upload['tmp_path'],
+                    $upload['size'],
+                    UPLOAD_ERR_OK,
+                    $upload['document_type'] . '_' . bin2hex(random_bytes(8)) . '.pdf',
+                    'application/pdf'
+                );
+                $storedFileKeys[$field] = $storage->upload($renamedFile, $bucketPath);
+            }
+        } catch (\Throwable $exception) {
+            if ($storage) {
+                foreach ($storedFileKeys as $storedFileKey) {
+                    try {
+                        $storage->delete($storedFileKey);
+                    } catch (\Throwable $cleanupException) {
+                        Log::error('Unable to clean up single-publish PDF: ' . $cleanupException->getMessage());
+                    }
+                }
+            }
+            Log::error('Single-publish PDF upload failed: ' . $exception->getMessage());
+            return $this->response
+                ->withType('application/json')
+                ->withStatus(500)
+                ->withStringBody(json_encode([
+                    'success' => false,
+                    'message' => 'Unable to save the uploaded PDFs. Please retry.'
+                ]));
+        }
             
 
          
@@ -4926,7 +5004,9 @@ public function processVacacySinglePublish(){
                 'is_direct_approved' => 1,
                 'is_primary' => $schoolLevel === 'primary'? 1 : 0,
                 'secondary' => $schoolLevel === 'secondary'? 1 : 0,
-                'higher_secondary' => $schoolLevel === 'higher_secondary'? 1 : 0
+                'higher_secondary' => $schoolLevel === 'higher_secondary'? 1 : 0,
+                'approval_letter' => $storedFileKeys['advApprovelFile'],
+                'advertisement_file' => $storedFileKeys['advertisementFile'],
             ];
 
          $PostAdvertisementTable = TableRegistry::getTableLocator()->get('PostAdvertisement'); 
@@ -4934,6 +5014,9 @@ public function processVacacySinglePublish(){
          $transfer = $PostAdvertisementTable->patchEntity($transfer, $PostData);
 
             if ($transfer->hasErrors()) {
+             foreach ($storedFileKeys as $storedFileKey) {
+                 $storage->delete($storedFileKey);
+             }
                 return $this->response
                     ->withType('application/json')
                     ->withStringBody(json_encode([
@@ -5019,6 +5102,9 @@ public function processVacacySinglePublish(){
                // throw new BadRequestException('Unable to save staff transfer');
             }
 
+            foreach ($storedFileKeys as $storedFileKey) {
+                $storage->delete($storedFileKey);
+            }
             return $this->response
                 ->withType('application/json')
                 ->withStatus(422)

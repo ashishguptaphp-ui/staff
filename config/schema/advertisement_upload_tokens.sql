@@ -6,7 +6,8 @@ ALTER TABLE post_advertisement
     ADD COLUMN IF NOT EXISTS court_order INTEGER,
     ADD COLUMN IF NOT EXISTS court_order_petition_number TEXT,
     ADD COLUMN IF NOT EXISTS court_order_date DATE,
-    ADD COLUMN IF NOT EXISTS court_order_file TEXT;
+    ADD COLUMN IF NOT EXISTS court_order_file TEXT,
+    ADD COLUMN IF NOT EXISTS advertisement_file TEXT;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_post_advertisement_submission_key
     ON post_advertisement (submission_key)

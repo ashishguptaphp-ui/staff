@@ -3093,9 +3093,18 @@ function loadSlDetails(caseId,staffObject) {
                   
                 let sp_remark = $('#sp_remark').val();
                 let formData = new FormData();
+                const approvalLetterFile = $('#spFormStep2 input[name="advApprovelFile"]')[0].files[0];
+                const advertisementFile = $('#spFormStep2 input[name="advertisementFile"]')[0].files[0];
+
+                if (!approvalLetterFile || !advertisementFile) {
+                    alert('कृपया जाहिरात मंजूरी पत्र आणि जाहिरात PDF अपलोड करा.');
+                    return;
+                }
 
                     formData.append('post_advertisement_id',$('#sp_basic_data').val());
                     formData.append('school_level', selectedData[0].school_level);
+                    formData.append('advApprovelFile', approvalLetterFile);
+                    formData.append('advertisementFile', advertisementFile);
 
                     selectedData.forEach(function (item, index) {
                         formData.append(
@@ -3109,7 +3118,7 @@ function loadSlDetails(caseId,staffObject) {
                         );
                     });
 
-                    formData.append('remark',pl_remark);                   
+                    formData.append('remarks',pl_remark);                   
                     formData.append('action','publish');              
 
                         // Debug
