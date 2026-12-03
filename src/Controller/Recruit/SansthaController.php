@@ -56,6 +56,7 @@ class SansthaController extends AppController
             'getStaffOnboardingDetails',
             'processVacacyPublish',
             'getStaffadvertisementDetails',
+            'processVacacySinglePublish',
         ]);
 
         $user = $this->request->getAttribute('identity');
@@ -4876,6 +4877,160 @@ public function thridpartytest()
         ->withStringBody(json_encode($result));
 }
 
+
+public function processVacacySinglePublish(){
+        $this->request->allowMethod(['post', 'ajax']);
+        $data = $this->request->getData();
+        $stTime = time();
+        $user = $this->request->getAttribute('identity');
+
+
+        $postAdvertisementId =
+            $data['post_advertisement_id'] ?? null;
+
+        $vacancies =
+            $data['vacancies'] ?? [];
+        $schoolLevel = $data['school_level'] ?? null;
+            
+       
+          if (empty($vacancies)) {
+
+                return $this->response
+                    ->withType('application/json')
+                    ->withStatus(400)
+                    ->withStringBody(json_encode([
+                        'success' => false,
+                        'message' => 'Please select at least one vacancy'
+                    ]));
+            }
+
+        if (!in_array($schoolLevel, ['primary', 'secondary', 'higher_secondary'], true)) {
+            return $this->response
+                ->withType('application/json')
+                ->withStatus(400)
+                ->withStringBody(json_encode([
+                    'success' => false,
+                    'message' => 'Select a valid school level.'
+                ]));
+        }
+            
+
+         
+        $PostData = [
+                'institution_code' => $user->Sanstha->code,
+                'institution_name'    => $user->Sanstha->name,
+                'status'    =>'approved',
+                'created_by'   => $this->user_id,
+                'created_at'   => $stTime,
+                'remarks' => $data['remarks'] ?? null,
+                'is_direct_approved' => 1,
+                'is_primary' => $schoolLevel === 'primary'? 1 : 0,
+                'secondary' => $schoolLevel === 'secondary'? 1 : 0,
+                'higher_secondary' => $schoolLevel === 'higher_secondary'? 1 : 0
+            ];
+
+         $PostAdvertisementTable = TableRegistry::getTableLocator()->get('PostAdvertisement'); 
+         $transfer = $PostAdvertisementTable->newEmptyEntity();
+         $transfer = $PostAdvertisementTable->patchEntity($transfer, $PostData);
+
+            if ($transfer->hasErrors()) {
+                return $this->response
+                    ->withType('application/json')
+                    ->withStringBody(json_encode([
+                        'success' => false,
+                        'message' => 'Unable to upload file - Personal Recognition Document'
+                    ]));
+                    //throw new BadRequestException(json_encode($transfer->getErrors()));
+            }
+
+            if ($PostAdvertisementTable->save($transfer)) {
+                $post_advertisement_id = $transfer->id;
+               
+                foreach ($vacancies as $vacancy) {
+                      $vacancyId =
+                            $vacancy['vacancy_id'] ?? null;
+
+                       $category =
+                            $vacancy['category'] ?? null;
+
+
+                        if (!$vacancyId || !$category) {
+
+                            continue;
+                        }
+
+                        $DdoVacantMasterTable = TableRegistry::getTableLocator()->get('DdoVacantMaster');
+               
+                                // Check if the post_id already exists in ddo_vacant_master
+                            $existingEntity = $DdoVacantMasterTable->find()
+                                            ->where(['id' => $vacancyId])
+                                            ->first();
+
+                            // echo '<pre/>';print_r($PostAdvertisementTable);exit;              
+
+                            if ($existingEntity) {
+                            
+                                $schoolsTable = TableRegistry::getTableLocator()->get('Schools');
+                                $schools = $schoolsTable->find()->where(['udise_code' => $existingEntity->school_udise_code])
+                                            ->first();
+            
+                                $vacancyData = [
+                                    'post_advertisement_id' => $post_advertisement_id,
+                                    'school_udise_code'    => $existingEntity->school_udise_code,
+                                    'school_name'    => $schools->school_name,
+                                    'post_id'   => $vacancyId,
+                                    'post_code'   => $existingEntity->post_id,
+                                    'post_name'   => $existingEntity->post_name,
+                                    'highest_class' => $schools->highest_class ?? null,
+                                    'category'   => $vacancy['category']
+                                ];
+                            $PostAdvertisementVacanciesTable = TableRegistry::getTableLocator()->get('PostAdvertisementVacancies'); 
+                            $transferVacancies = $PostAdvertisementVacanciesTable->newEntity($vacancyData);
+
+                            if ($PostAdvertisementVacanciesTable->save($transferVacancies)) {
+                                $insertId = $transferVacancies->id; // grab new id if needed
+                            } else {
+                                debug($transferVacancies->getErrors()); // see why it failed
+                            }
+
+                } 
+
+                
+                }
+
+                $this->createAdvertisementAudit(
+                    (int)$post_advertisement_id,
+                    $this->user_id ? (int)$this->user_id : null,
+                    'submitted',
+                    null,
+                    'pending',
+                    'Advertisement application Already submitted',
+                    1
+                );
+
+               
+             return $this->response
+                ->withType('application/json')
+                ->withStringBody(json_encode([
+                    'success' => true,
+                    'message' => 'Application forwarded successfully'
+                ]));
+
+               // throw new BadRequestException('Unable to save staff transfer');
+            }
+
+            return $this->response
+                ->withType('application/json')
+                ->withStatus(422)
+                ->withStringBody(json_encode([
+                    'success' => false,
+                    'message' => 'Unable to save advertisement application.',
+                    'errors' => $transfer->getErrors()
+                ]));
+
+       
+
+    }
 
 
   }

@@ -600,6 +600,13 @@
       <!-- Right Side Buttons -->
     <div class="d-flex gap-2">
 
+       <button  class="btn btn-primary btn-sm action-ud startApplication-open-single-published"
+                    data-staffObject='<?php echo json_encode($staff, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>'
+                    data-id='NGG-2025-001'
+                    data-mode='2' app-step='1'>
+                जाहिरात प्रसिद्ध
+        </button>
+
      <button  class="btn btn-primary btn-sm action-ud startApplication-open-already-published"
                     data-staffObject='<?php echo json_encode($staff, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>'
                     data-id='NGG-2025-001'
@@ -1485,7 +1492,7 @@ $schoolLevelLabels = [
 
 </div>
 
-
+<?php echo $this->element('recruit/sanstha/singlepublish', ['vacanciesBySchoolLevel' => $vacanciesBySchoolLevel,'schoolLevelLabels' => $schoolLevelLabels]) ?>
 
 <script>
 
@@ -2472,9 +2479,7 @@ $('#approvedOrderPdfModal').on('hidden.bs.modal', function () {
         });
 
 
- $(document).on('click', '.startApplication-open-already-published', function () {       
-
-       
+        $(document).on('click', '.startApplication-open-already-published', function () {       
             const caseId = $(this).data('id');
             let staffJson = $(this).attr('data-staffObject');   // raw JSON string
             let staffObject   = JSON.parse(staffJson)
@@ -2844,4 +2849,321 @@ document.addEventListener('input', function(e) {
 
 calculateTotal();
 
+
+ $(document).on('click', '.startApplication-open-single-published', function () {       
+            const caseId = $(this).data('id');
+            let staffJson = $(this).attr('data-staffObject');   // raw JSON string
+            let staffObject   = JSON.parse(staffJson)
+            currentMode = $(this).attr('data-mode'); 
+            currentAppId = staffObject.id; 
+            //console.log(staffObject);
+            currentStep = $(this).attr('app-step'); 
+            
+            if (currentStep < 2 || currentStep > 6) {
+                currentStep = 1;
+                
+            }
+            ng2g_id = staffObject.ng2g_id;
+
+            ng2g_id = Number(ng2g_id);
+
+            // handle NaN / null / empty
+            if (!Number.isFinite(ng2g_id)) {
+                ng2g_id = 0;
+            }                        
+            activatePLStep(currentStep);     
+                     
+            $('#sp_footerBox').show();
+            $('#sp_footerMsgBox').hide();    
+
+           $(document).trigger('startApplicationSinglePublished:openSlider', [caseId, staffObject]);
+        });
+
+        // Close slider
+        $(document).on('click', '.startApplicationSinglePublished-close-slider', function () {
+            $(document).trigger('startApplicationSinglePublished:closeSlider');
+        });
+
+        // Custom event handlers for Slider 2
+        $(document).on('startApplicationSinglePublished:openSlider', function (e, caseId, staffObject) {
+            loadSlDetails(caseId, staffObject);
+            $('#startApplicationSinglePublishedSlider').addClass('open').attr('aria-hidden', 'false');
+        });
+
+        $(document).on('startApplicationSinglePublished:closeSlider', function () {
+            activateSPStep(1);
+            $('#startApplicationSinglePublishedSlider').removeClass('open').attr('aria-hidden', 'true');
+        });
+
+function loadSlDetails(caseId,staffObject) {
+           
+            $('#staffId').val(staffObject.id);
+            $('#udiseNumber').text(staffObject.udise_code);
+            $('#schoolName').text(staffObject.school_name);
+            $('#appointmentDate').val(staffObject.date_of_joining);
+            empNameDetails = staffObject.post_name ;
+            $('#empNameDetails').html(empNameDetails);
+            $('#fullNamep').text(staffObject.fullName || '');
+            $('#mobilenumberp').text(staffObject.mobileNumber || '');
+
+          
+            let basicData = {
+                                "institution_code" : staffObject.sanstha_code,
+                                "institution_name" : staffObject.sanstha_name,
+                                "udise_code" : staffObject.udise_code,
+                                "school_name" : staffObject.school_name,
+                                "staff_name" : staffObject.teacher_name,
+                                "staff_type" : staffObject.post_type,
+                                "post_name" : staffObject.post_name,
+                                "aid_name" : staffObject.aid_name,
+                                "email" : staffObject.email,
+                                "mobile" : staffObject.mobile,
+                                "pay_scale" : staffObject.pay_scale,
+                                "subject_taught" : staffObject.subject_taught,
+                                "medium" : staffObject.medium,
+                                "fullName" : staffObject.fullName,
+                                "mobilenumber" : staffObject.mobileNumber,
+
+                            };
+            $("#sp_basic_data").val(JSON.stringify(basicData));          
+        }
+
+         function activateSPStep(step) {
+
+        console.log('Activating Step:', step);
+
+        // Hide all steps
+        $('#spStep1, #spStep2').addClass('d-none').hide();
+
+        // Show selected step
+        $('#spStep' + step).removeClass('d-none').show();
+
+        // Scroll slider body to top
+        $('#startApplicationSinglePublishedSlider .slide-body').scrollTop(0);
+    }
+
+      $(document).on('click', '#spCategoryBackBtn', function () {
+            activateSPStep(1);
+        });
+
+      $(document).on('click', '.view-vacancy-details', function (event) {
+            event.preventDefault();
+
+            const vacancy = {
+                id: $(this).data('vacancy-id'),
+                school_level: $(this).data('school-level'),
+                school_name: $(this).data('school-name'),
+                udise_code: $(this).data('udise-code'),
+                post_name: $(this).data('post-name')
+            };
+
+            renderCategorySPPublishedSlide([vacancy]);
+            activateSPStep(2);
+        });
+
+
+     $('#spFormStep1').on('submit', function(e) {
+
+                e.preventDefault();
+
+                    let selectedVacancies = [];
+
+                    $('#spFormStep1 .row-select:checked').each(function () {
+
+                        selectedVacancies.push({
+                            id: $(this).val(),
+                            school_level: $(this).data('school-level'),
+                            school_name: $(this).data('school-name'),
+                            udise_code: $(this).data('udise-code'),
+                            post_name: $(this).data('post-name')
+                        });
+
+                    });
+
+
+                    // No selection
+                    if (selectedVacancies.length === 0) {
+                        alert('कृपया किमान एक पद निवडा (Please select at least one post)');
+                        return;
+                    }
+
+                 console.log('Selected Vacancies:', selectedVacancies);
+
+
+                // Build second slide
+                renderCategorySPPublishedSlide(selectedVacancies);
+
+                // Move Step 1 -> Step 2
+                activateSPStep(2);
+
+                return false;
+            });
+
+
+ function renderCategorySPPublishedSlide(vacancies)
+            {
+                let html = '';
+
+                $.each(vacancies, function (index, vacancy) {
+
+                    html += `
+                        <tr>
+                            <td class="vacancy-published111"
+                                    data-vacancy-id="${vacancy.id}">${index + 1}</td>
+                            <td>${vacancy.school_name}</td>
+                            <td>${vacancy.udise_code}</td>
+                            <td>${vacancy.post_name}</td> 
+                             <td>
+                                <select
+                                    class="form-select vacancy-single-published"
+                                    data-vacancy-id="${vacancy.id}"
+                                    data-school-level="${vacancy.school_level}">
+
+                                    <option value="">श्रेणी निवडा </option>
+                                    <option value="SC">SC</option>
+                                    <option value="ST">ST</option>
+                                    <option value="OBC">OBC</option>
+                                    <option value="VJNT">VJNT</option>
+                                    <option value="EWS">EWS </option>
+                                    <option value="GENERAL">General</option>
+                                </select>
+                            </td>                       
+                        </tr>
+                    `;
+
+                });
+
+                $('#spSelectedVacancyList').html(html);          
+
+            }
+
+    $('#spFormStep2').submit(function(e) {
+                e.preventDefault();
+
+                let selectedData = [];
+                let isValid = true;
+                                
+
+                $('.vacancy-single-published').each(function () {
+
+                    let vacancyId = $(this).data('vacancy-id');
+                    let udiseCode = $(this).data('udise-code');   
+                    let category = $(this).val();
+
+
+                    if (!category) {
+
+                        isValid = false;
+
+                        $(this).addClass('is-invalid');
+
+                    } else {
+
+                        $(this).removeClass('is-invalid');
+
+                    }
+
+
+                        selectedData.push({
+                            vacancy_id: vacancyId,
+                            udise_code: udiseCode,
+                            category: category,
+                            school_level: $(this).data('school-level')
+                            });           
+
+                    
+
+                });
+
+                 if (!isValid) {
+
+                    alert('Please select category for every vacancy.');
+
+                    return false;
+                }
+
+                                  
+                submitVacancySinglepublish(selectedData);
+
+        });     
+        
+        
+          function submitVacancySinglepublish(selectedData)
+                {
+                  
+                let sp_remark = $('#sp_remark').val();
+                let formData = new FormData();
+
+                    formData.append('post_advertisement_id',$('#sp_basic_data').val());
+                    formData.append('school_level', selectedData[0].school_level);
+
+                    selectedData.forEach(function (item, index) {
+                        formData.append(
+                            `vacancies[${index}][vacancy_id]`,
+                            item.vacancy_id
+                        );
+
+                          formData.append(
+                            `vacancies[${index}][category]`,
+                            item.category
+                        );
+                    });
+
+                    formData.append('remark',pl_remark);                   
+                    formData.append('action','publish');              
+
+                        // Debug
+                        for (let pair of formData.entries()) {
+                            console.log(pair[0], pair[1]);
+                        }
+
+
+                   $.ajax({
+                        url: '<?php echo $this->Url->build(['prefix' => 'Recruit',"controller" => "Sanstha", "action" => "processVacacySinglePublish"]); ?>',
+                        type: 'POST',
+                        data: formData,
+                        processData: false,
+                        contentType: false,
+                        headers: {
+                            'X-CSRF-Token': $('meta[name="csrfToken"]').attr('content') 
+                        },
+                        beforeSend: function () {
+                            $('#spSubmitBtn_step6')
+                                .prop('disabled', true)
+                                .html(
+                                    '<i class="fas fa-spinner fa-spin"></i> Saving...'
+                                );
+
+                        },
+                        success: function(response) {
+                            console.log(response);
+                            //alert(response.message);
+                            if(response.success){
+                                ng2g_id = response.id;
+                                alert(response.message);
+                                if(response.success){
+                                    location.reload();
+                                }
+                            }
+                            // Handle success
+                        },
+                        error: function(xhr, status, error) {
+                            let message = 'Unable to submit application.';
+
+                            if (xhr.responseJSON && xhr.responseJSON.message) {
+                                message = xhr.responseJSON.message;
+                            }
+
+                            alert(message);
+                            $('#spSubmitBtn_step6')
+                                .prop('disabled', false)
+                                .html('<i class="bi bi-send-check"></i> अर्ज सबमिट करा');
+
+                        }
+                    });
+
+
+
+
+                }
 </script>
