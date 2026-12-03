@@ -1167,7 +1167,6 @@ class DivisionClerkController extends AppController
             ->where(['post_id IS NOT' => null]);
         $vacancies = $this->fetchTable('DdoVacantMaster')->find()
             ->select([
-                'id' => 'DdoVacantMaster.id',
                 'post_id' => 'DdoVacantMaster.post_id',
                 'post_name' => 'DdoVacantMaster.post_name',
                 'pay_scale' => 'DdoVacantMaster.pay_scale',
@@ -1175,6 +1174,7 @@ class DivisionClerkController extends AppController
                 'school_name' => 'Schools.school_name',
                 'udise_code' => 'Schools.udise_code',
             ])
+            ->distinct()
             ->innerJoin(
                 ['Schools' => 'schools'],
                 'CAST(Schools.udise_code AS VARCHAR) = DdoVacantMaster.school_udise_code'

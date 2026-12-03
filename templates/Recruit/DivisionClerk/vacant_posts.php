@@ -10,7 +10,7 @@
                     <select class="form-select" id="districtFilter">
                         <option value="">जिल्हा निवडा</option>
                         <?php foreach ($districts as $district): ?>
-                            <option value="<?= h($district->id) ?>"><?= h($district->name) ?><?= h($district->id) ?></option>
+                            <option value="<?= h($district->id) ?>"><?= h($district->name) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
