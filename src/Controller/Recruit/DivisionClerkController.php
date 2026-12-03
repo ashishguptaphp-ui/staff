@@ -41,7 +41,8 @@ class DivisionClerkController extends AppController
             'staffSeniorityList','advertisementVacancyAjax',
             'advertisementList',
             'staffOnboardForward',
-            'advertisementPostforword'
+            'advertisementPostforword',
+            'vacantPostOptions'
         ]);
 
         $user = $this->request->getAttribute('identity');
@@ -1009,6 +1010,164 @@ class DivisionClerkController extends AppController
         $this->set('regions', $regions);
 
 
+    }
+
+    public function vacantPosts()
+    {
+        $this->Authorization->skipAuthorization();
+        $this->viewBuilder()->setLayout('recruit/division-clerk');
+
+        $districts = $this->fetchTable('Districts')->find()
+            ->select(['id', 'code', 'name'])
+            ->where(['region_id' => (int)$this->did])
+            ->order(['name' => 'ASC'])
+            ->all();
+
+        $this->set(compact('districts'));
+    }
+
+    public function vacantPostOptions()
+    {
+        $this->request->allowMethod(['post', 'ajax']);
+        $this->Authorization->skipAuthorization();
+
+        $data = $this->request->getData();
+        $respond = function (array $payload, int $status = 200) {
+            return $this->response
+                ->withType('application/json')
+                ->withStatus($status)
+                ->withStringBody(json_encode($payload));
+        };
+        $parseId = static function ($value): ?int {
+            $id = filter_var($value, FILTER_VALIDATE_INT);
+            return $id !== false && $id > 0 ? $id : null;
+        };
+
+        $level = (string)($data['level'] ?? '');
+        $districtId = $parseId($data['district_id'] ?? null);
+        if (!in_array($level, ['blocks', 'clusters', 'schools', 'vacancies'], true) || !$districtId) {
+            return $respond(['success' => false, 'message' => 'Invalid filter selection.'], 400);
+        }
+
+        $district = $this->fetchTable('Districts')->find()
+            ->select(['id', 'code'])
+            ->where([
+                'id' => $districtId,
+                'region_id' => (int)$this->did,
+            ])
+            ->first();
+        if (!$district) {
+            return $respond(['success' => false, 'message' => 'District is outside your division.'], 403);
+        }
+
+        $blocksTable = $this->fetchTable('Blocks');
+        if ($level === 'blocks') {
+            $items = $blocksTable->find()
+                ->select(['id', 'code', 'name'])
+                ->where(['district_code' => (string)$district->code])
+                ->order(['name' => 'ASC'])
+                ->all()
+                ->toArray();
+            return $respond(['success' => true, 'items' => $items]);
+        }
+
+        $blockId = $parseId($data['block_id'] ?? null);
+        if (!$blockId) {
+            return $respond(['success' => false, 'message' => 'Select a valid block.'], 400);
+        }
+        $block = $blocksTable->find()
+            ->select(['id', 'code'])
+            ->where([
+                'id' => $blockId,
+                'district_code' => (string)$district->code,
+            ])
+            ->first();
+        if (!$block) {
+            return $respond(['success' => false, 'message' => 'Block is outside the selected district.'], 403);
+        }
+
+        $clustersTable = $this->fetchTable('Clusters');
+        if ($level === 'clusters') {
+            $items = $clustersTable->find()
+                ->select(['id', 'code', 'name'])
+                ->where(['block_code' => (string)$block->code])
+                ->order(['name' => 'ASC'])
+                ->all()
+                ->toArray();
+            return $respond(['success' => true, 'items' => $items]);
+        }
+
+        $clusterId = $parseId($data['cluster_id'] ?? null);
+        if (!$clusterId) {
+            return $respond(['success' => false, 'message' => 'Select a valid cluster.'], 400);
+        }
+        $cluster = $clustersTable->find()
+            ->select(['id', 'code'])
+            ->where([
+                'id' => $clusterId,
+                'block_code' => (string)$block->code,
+            ])
+            ->first();
+        if (!$cluster) {
+            return $respond(['success' => false, 'message' => 'Cluster is outside the selected block.'], 403);
+        }
+
+        $schoolsTable = $this->fetchTable('Schools');
+        $schoolConditions = [
+            'Schools.district_code' => (string)$district->code,
+            'Schools.block_code' => (string)$block->code,
+            'Schools.cluster_code' => (string)$cluster->code,
+            'Schools.school_close' => 'NO',
+        ];
+
+        if ($level === 'schools') {
+            $items = $schoolsTable->find()
+                ->select(['id', 'udise_code', 'school_name'])
+                ->where($schoolConditions)
+                ->order(['school_name' => 'ASC'])
+                ->all()
+                ->toArray();
+            return $respond(['success' => true, 'items' => $items]);
+        }
+
+        $schoolId = $parseId($data['school_id'] ?? null);
+        if (!$schoolId) {
+            return $respond(['success' => false, 'message' => 'Select a valid school.'], 400);
+        }
+        $school = $schoolsTable->find()
+            ->select(['id', 'udise_code', 'school_name'])
+            ->where($schoolConditions + ['Schools.id' => $schoolId])
+            ->first();
+        if (!$school) {
+            return $respond(['success' => false, 'message' => 'School is outside the selected cluster.'], 403);
+        }
+
+        $usedPostIds = $this->fetchTable('PostAdvertisementVacancies')->find()
+            ->select(['post_id'])
+            ->where(['post_id IS NOT' => null]);
+        $vacancies = $this->fetchTable('DdoVacantMaster')->find()
+            ->select([
+                'id' => 'DdoVacantMaster.id',
+                'post_id' => 'DdoVacantMaster.post_id',
+                'post_name' => 'DdoVacantMaster.post_name',
+                'pay_scale' => 'DdoVacantMaster.pay_scale',
+                'appointment_category' => 'DdoVacantMaster.appointment_category',
+                'school_name' => 'Schools.school_name',
+                'udise_code' => 'Schools.udise_code',
+            ])
+            ->innerJoin(
+                ['Schools' => 'schools'],
+                'CAST(Schools.udise_code AS VARCHAR) = DdoVacantMaster.school_udise_code'
+            )
+            ->where([
+                'Schools.id' => $schoolId,
+                'DdoVacantMaster.id NOT IN' => $usedPostIds,
+            ])
+            ->order(['DdoVacantMaster.post_name' => 'ASC'])
+            ->all()
+            ->toArray();
+
+        return $respond(['success' => true, 'items' => $vacancies]);
     }
 
     public function advertisementVacancyAjax()

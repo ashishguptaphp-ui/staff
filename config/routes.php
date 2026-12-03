@@ -60,6 +60,17 @@ return function (RouteBuilder $routes): void {
             $routes->connect('/otp', ['controller' => 'Recruit','action' => 'otp']);
 
             $routes->connect(
+                '/division-clerk/vacant-posts',
+                ['controller' => 'DivisionClerk', 'action' => 'vacantPosts']
+            );
+
+            $routes->connect(
+                '/division-clerk/vacant-post-options',
+                ['controller' => 'DivisionClerk', 'action' => 'vacantPostOptions'],
+                ['_method' => 'POST']
+            );
+
+            $routes->connect(
                 '/sanstha/upload-advertisement-document',
                 [
                     'controller' => 'Sanstha',

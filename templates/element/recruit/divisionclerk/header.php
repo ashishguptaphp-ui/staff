@@ -61,6 +61,10 @@ function isActiveMenu($controller, $action, $currentController, $currentAction, 
             <a class="nav-link <?= isActiveMenu('DivisionClerk', 'advertisementList', $currentController, $currentAction, $currentPrefix) ?>" href="<?= $this->Url->build(['prefix' => 'Recruit',"controller" => "DivisionClerk", "action" => "advertisementList"]); ?>"><i class="fas fa-chart-line me-1"></i> जाहिरात मान्यता</a>
           </li>
 
+         <li class="nav-item">
+            <a class="nav-link <?= isActiveMenu('DivisionClerk', 'vacantPosts', $currentController, $currentAction, $currentPrefix) ?>" href="<?= $this->Url->build(['prefix' => 'Recruit',"controller" => "DivisionClerk", "action" => "vacantPosts"]); ?>"><i class="fas fa-list me-1"></i> रिक्त पदे</a>
+          </li>
+
 
             <li class="nav-item">
           <a class="nav-link <?= isActiveMenu(
