@@ -1019,8 +1019,12 @@ class DivisionClerkController extends AppController
 
         $districts = $this->fetchTable('Districts')->find()
             ->select(['id', 'code', 'name'])
-            ->where(['region_id' => (int)$this->did])
-            ->order(['name' => 'ASC'])
+            //->where(['region_id' => (int)$this->did])
+            ->distinct(['code'])
+            ->order([
+                    'code' => 'ASC',
+                    'name' => 'ASC'
+                ])
             ->all();
 
         $this->set(compact('districts'));
@@ -1053,7 +1057,7 @@ class DivisionClerkController extends AppController
             ->select(['id', 'code'])
             ->where([
                 'id' => $districtId,
-                'region_id' => (int)$this->did,
+                //'region_id' => (int)$this->did,
             ])
             ->first();
         if (!$district) {
@@ -1065,7 +1069,11 @@ class DivisionClerkController extends AppController
             $items = $blocksTable->find()
                 ->select(['id', 'code', 'name'])
                 ->where(['district_code' => (string)$district->code])
-                ->order(['name' => 'ASC'])
+                ->distinct(['code'])
+                ->order([
+                    'code' => 'ASC',
+                    'name' => 'ASC'
+                ])
                 ->all()
                 ->toArray();
             return $respond(['success' => true, 'items' => $items]);
@@ -1091,7 +1099,11 @@ class DivisionClerkController extends AppController
             $items = $clustersTable->find()
                 ->select(['id', 'code', 'name'])
                 ->where(['block_code' => (string)$block->code])
-                ->order(['name' => 'ASC'])
+                ->distinct(['code'])
+                ->order([
+                    'code' => 'ASC',
+                    'name' => 'ASC'
+                ])
                 ->all()
                 ->toArray();
             return $respond(['success' => true, 'items' => $items]);
@@ -1114,16 +1126,24 @@ class DivisionClerkController extends AppController
 
         $schoolsTable = $this->fetchTable('Schools');
         $schoolConditions = [
-            'Schools.district_code' => (string)$district->code,
-            'Schools.block_code' => (string)$block->code,
+            //'Schools.district_code' => (string)$district->code,
+            //'Schools.block_code' => (string)$block->code,//27230200119 -> CLU3604958 (NAVBHARAT VIDYALAYA)-> 272302->369(MUMBAI_DYD_URC2 ( SION ))->2723->20
             'Schools.cluster_code' => (string)$cluster->code,
             'Schools.school_close' => 'NO',
         ];
 
         if ($level === 'schools') {
             $items = $schoolsTable->find()
-                ->select(['id', 'udise_code', 'school_name'])
+                 ->select([
+                        'id' => 'MIN(Schools.id)',
+                        'udise_code',
+                        'school_name'
+                    ])
                 ->where($schoolConditions)
+                ->group([
+                        'Schools.udise_code',
+                        'Schools.school_name'
+                    ])
                 ->order(['school_name' => 'ASC'])
                 ->all()
                 ->toArray();
