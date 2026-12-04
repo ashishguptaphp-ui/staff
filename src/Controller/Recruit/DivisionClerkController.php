@@ -15,6 +15,7 @@ use Cake\Routing\Router;
 use Cake\Core\Configure;
 use Laminas\Diactoros\UploadedFile;
 use App\Service\EsdlStorageService;
+use Cake\Log\Log;
 
 class DivisionClerkController extends AppController
 {
@@ -1046,7 +1047,7 @@ class DivisionClerkController extends AppController
             throw new BadRequestException('Select a valid vacant post.');
         }
 
-        $staffId = 'ddo_vacant_' . $vacancyId;
+        $staffId = $vacancyId;
         $existingApplication = $this->fetchTable('StaffOnboardingAppointments')->find()
             ->select(['id'])
             ->where(['staff_id' => $staffId])
@@ -1108,7 +1109,7 @@ class DivisionClerkController extends AppController
             return $respond(['success' => false, 'message' => 'रिक्त पदाची निवड वैध नाही.'], 400);
         }
 
-        $staffId = 'ddo_vacant_' . $vacancyId;
+        $staffId = $vacancyId;
         $appointmentsTable = $this->fetchTable('StaffOnboardingAppointments');
         $existingApplication = $appointmentsTable->find()
             ->select(['id'])
@@ -1597,6 +1598,7 @@ class DivisionClerkController extends AppController
         $usedPostIds = $this->fetchTable('PostAdvertisementVacancies')->find()
             ->select(['post_id'])
             ->where(['post_id IS NOT' => null]);
+        Log::debug('Used Post IDs: ' . print_r($usedPostIds->toArray(), true));
         $vacanciesQuery = $this->fetchTable('DdoVacantMaster')->find();
         $vacancies = $vacanciesQuery
             ->select([
@@ -1614,7 +1616,7 @@ class DivisionClerkController extends AppController
             )
             ->leftJoin(
                 ['ExistingApplications' => 'staff_onboarding_appointments'],
-                "ExistingApplications.staff_id = CONCAT('ddo_vacant_', DdoVacantMaster.id)"
+                "ExistingApplications.staff_id = CONCAT('', DdoVacantMaster.id)"
             )
             ->where([
                 'Schools.id' => $schoolId,
@@ -1629,10 +1631,17 @@ class DivisionClerkController extends AppController
                 'Schools.school_name',
                 'Schools.udise_code',
             ])
-            ->order(['DdoVacantMaster.post_name' => 'ASC'])
-            ->all()
-            ->toArray();
+            ->order(['DdoVacantMaster.post_name' => 'ASC']);
 
+            $query = $vacancies->sql();
+
+            Log::debug('SQL Query: ' . $query);
+
+            $results = $vacancies->all() ->toArray();
+
+            Log::debug('Executed SQL: ' . $query);
+
+           Log::debug('Vacancies: ' . print_r($vacancies, true));
         return $respond(['success' => true, 'items' => $vacancies]);
     }
 

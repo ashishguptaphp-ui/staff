@@ -136,6 +136,7 @@
                             <th class="text-end" scope="col">Sanctioned</th>
                             <th class="text-end" scope="col">Working</th>
                             <th class="text-end" scope="col">Vacant</th>
+                            <th scope="col">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -145,6 +146,29 @@
                                 <td class="text-end"><?= h($post['sanctioned_posts']) ?></td>
                                 <td class="text-end"><?= h($post['working_posts']) ?></td>
                                 <td class="text-end fw-semibold"><?= h($post['vacant_posts']) ?></td>
+                                <td>
+                                    <?php if ($post['vacant_posts'] >= 1 && !$post['post_created']): ?>
+                                        <?= $this->Form->create(null, [
+                                            'url' => [
+                                                'prefix' => 'Recruit',
+                                                'controller' => 'Sanstha',
+                                                'action' => 'createSchoolVacantPost',
+                                            ],
+                                            'class' => 'm-0',
+                                        ]) ?>
+                                        <?= $this->Form->hidden('school_code', [
+                                            'value' => $selectedSchoolCode,
+                                        ]) ?>
+                                        <?= $this->Form->hidden('post_id', [
+                                            'value' => $post['post_id'],
+                                        ]) ?>
+                                        <?= $this->Form->button('Create Post', [
+                                            'type' => 'submit',
+                                            'class' => 'btn btn-sm btn-primary',
+                                        ]) ?>
+                                        <?= $this->Form->end() ?>
+                                    <?php endif; ?>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -154,6 +178,7 @@
                             <td class="text-end"><?= h($totals['sanctioned_posts']) ?></td>
                             <td class="text-end"><?= h($totals['working_posts']) ?></td>
                             <td class="text-end"><?= h($totals['vacant_posts']) ?></td>
+                            <td></td>
                         </tr>
                     </tfoot>
                 </table>

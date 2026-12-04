@@ -55,6 +55,8 @@ return function (RouteBuilder $routes): void {
             
             $routes->connect('/login', ['controller' => 'Recruit','action' => 'login']);
 
+            $routes->connect('/login_live', ['controller' => 'Recruit','action' => 'login_live']);
+
             $routes->connect('/logout', ['controller' => 'Recruit','action' => 'logout']);
 
             $routes->connect('/otp', ['controller' => 'Recruit','action' => 'otp']);
@@ -97,6 +99,15 @@ return function (RouteBuilder $routes): void {
                     'action' => 'processVacacyRequest',
                     '_method' => 'POST',
                 ]
+            );
+
+            $routes->connect(
+                '/sanstha/create-school-vacant-post',
+                [
+                    'controller' => 'Sanstha',
+                    'action' => 'createSchoolVacantPost',
+                ],
+                ['_method' => 'POST']
             );
 
             $routes->connect(

@@ -1323,6 +1323,10 @@ class DivisionController extends AppController
               
         $postAdvertisementVacanciesTable = $this->fetchTable('PostAdvertisementVacancies');
 
+        $districtSansthaCodes = $this->fetchTable('Sansthas')->find()
+            ->select(['code'])
+            ->where(['district_code' => (int)$this->dcode]);
+
         $ng2g = $postAdvertisementVacanciesTable->find()
             ->select([
                 'id' => 'PostAdvertisementVacancies.id',
@@ -1349,8 +1353,8 @@ class DivisionController extends AppController
             )
             ->where([
                 'PostAdvertisement.status' => 'approved',
-                 'SOA.id IS NOT' => null
-                //'PostAdvertisement.institution_code' => $this->username
+                 'SOA.id IS NOT' => null,
+                 'PostAdvertisement.institution_code IN' => $districtSansthaCodes  
             ])
             ->order([
                 'PostAdvertisement.created_at' => 'DESC',
