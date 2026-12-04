@@ -47,11 +47,12 @@
                             <th>नियुक्ती प्रवर्ग</th>
                             <th>शाळा</th>
                             <th>UDISE कोड</th>
+                            <th>कारवाई</th>
                         </tr>
                     </thead>
                     <tbody id="vacantPostsBody">
                         <tr>
-                            <td colspan="7" class="text-center text-muted">रिक्त पदे पाहण्यासाठी शाळा निवडा.</td>
+                            <td colspan="8" class="text-center text-muted">रिक्त पदे पाहण्यासाठी शाळा निवडा.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -66,6 +67,11 @@ $(function () {
         'prefix' => 'Recruit',
         'controller' => 'DivisionClerk',
         'action' => 'vacantPostOptions'
+    ])) ?>;
+    const vacancyFormEndpoint = <?= json_encode($this->Url->build([
+        'prefix' => 'Recruit',
+        'controller' => 'DivisionClerk',
+        'action' => 'vacantPostForm'
     ])) ?>;
     const csrfToken = $('meta[name="csrfToken"]').attr('content');
     const selectors = {
@@ -105,7 +111,7 @@ $(function () {
         if (!items.length) {
             $body.append($('<tr>').append(
                 $('<td>', {
-                    colspan: 7,
+                    colspan: 8,
                     class: 'text-center text-muted',
                     text: 'या शाळेसाठी रिक्त पदे उपलब्ध नाहीत.'
                 })
@@ -126,6 +132,15 @@ $(function () {
             ].forEach(function (value) {
                 $row.append($('<td>').text(value || '-'));
             });
+            const formUrl = new URL(vacancyFormEndpoint, window.location.href);
+            formUrl.searchParams.set('vacancy_id', item.id);
+            $row.append($('<td>').append(
+                $('<a>', {
+                    class: 'btn btn-sm btn-primary',
+                    href: formUrl.toString(),
+                    text: 'अर्ज भरा'
+                })
+            ));
             $body.append($row);
         });
     }

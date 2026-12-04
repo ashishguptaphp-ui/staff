@@ -71,6 +71,17 @@ return function (RouteBuilder $routes): void {
             );
 
             $routes->connect(
+                '/division-clerk/vacant-post-form',
+                ['controller' => 'DivisionClerk', 'action' => 'vacantPostForm']
+            );
+
+            $routes->connect(
+                '/division-clerk/save-vacant-post-application',
+                ['controller' => 'DivisionClerk', 'action' => 'saveVacantPostApplication'],
+                ['_method' => 'POST']
+            );
+
+            $routes->connect(
                 '/sanstha/upload-advertisement-document',
                 [
                     'controller' => 'Sanstha',

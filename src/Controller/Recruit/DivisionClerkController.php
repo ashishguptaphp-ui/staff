@@ -6,6 +6,7 @@ use Cake\Datasource\ConnectionManager;
 use Cake\ORM\TableRegistry;
 use Cake\Http\Client;
 use Cake\Http\Exception\BadRequestException;
+use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\I18n\FrozenTime;
 use DateTime;
@@ -42,7 +43,8 @@ class DivisionClerkController extends AppController
             'advertisementList',
             'staffOnboardForward',
             'advertisementPostforword',
-            'vacantPostOptions'
+            'vacantPostOptions',
+            'saveVacantPostApplication'
         ]);
 
         $user = $this->request->getAttribute('identity');
@@ -1030,6 +1032,436 @@ class DivisionClerkController extends AppController
         $this->set(compact('districts'));
     }
 
+    public function vacantPostForm()
+    {
+        $this->request->allowMethod(['get']);
+        $this->Authorization->skipAuthorization();
+        $this->viewBuilder()->setLayout('recruit/division-clerk');
+
+        $vacancyId = filter_var(
+            $this->request->getQuery('vacancy_id'),
+            FILTER_VALIDATE_INT
+        );
+        if ($vacancyId === false || $vacancyId < 1) {
+            throw new BadRequestException('Select a valid vacant post.');
+        }
+
+        $staffId = 'ddo_vacant_' . $vacancyId;
+        $existingApplication = $this->fetchTable('StaffOnboardingAppointments')->find()
+            ->select(['id'])
+            ->where(['staff_id' => $staffId])
+            ->first();
+        if ($existingApplication) {
+            throw new NotFoundException('An application already exists for this vacant post.');
+        }
+
+        $usedPostIds = $this->fetchTable('PostAdvertisementVacancies')->find()
+            ->select(['post_id'])
+            ->where(['post_id IS NOT' => null]);
+        $vacancy = $this->fetchTable('DdoVacantMaster')->find()
+            ->select([
+                'id' => 'DdoVacantMaster.id',
+                'post_id' => 'DdoVacantMaster.post_id',
+                'post_name' => 'DdoVacantMaster.post_name',
+                'pay_scale' => 'DdoVacantMaster.pay_scale',
+                'appointment_category' => 'DdoVacantMaster.appointment_category',
+                'school_name' => 'Schools.school_name',
+                'udise_code' => 'Schools.udise_code',
+            ])
+            ->innerJoin(
+                ['Schools' => 'schools'],
+                'CAST(Schools.udise_code AS VARCHAR) = DdoVacantMaster.school_udise_code'
+            )
+            ->where([
+                'DdoVacantMaster.id' => $vacancyId,
+                'DdoVacantMaster.id NOT IN' => $usedPostIds,
+                'Schools.school_close' => 'NO',
+            ])
+            ->first();
+
+        if (!$vacancy) {
+            throw new NotFoundException('The vacant post is no longer available.');
+        }
+
+        $casteCategories = $this->fetchTable('CasteCategories')->find()
+            ->all();
+        $horizontalCategories = $this->fetchTable('HorizontalCategories')->find()
+            ->all();
+        $this->set(compact('vacancy', 'casteCategories', 'horizontalCategories'));
+    }
+
+    public function saveVacantPostApplication()
+    {
+        $this->request->allowMethod(['post', 'ajax']);
+        $this->Authorization->skipAuthorization();
+        $this->disableAutoRender();
+
+        $respond = function (array $payload, int $status = 200) {
+            return $this->response
+                ->withType('application/json')
+                ->withStatus($status)
+                ->withStringBody(json_encode($payload));
+        };
+        $data = $this->request->getData();
+        $vacancyId = filter_var($data['vacancy_id'] ?? null, FILTER_VALIDATE_INT);
+        if ($vacancyId === false || $vacancyId < 1) {
+            return $respond(['success' => false, 'message' => 'रिक्त पदाची निवड वैध नाही.'], 400);
+        }
+
+        $staffId = 'ddo_vacant_' . $vacancyId;
+        $appointmentsTable = $this->fetchTable('StaffOnboardingAppointments');
+        $existingApplication = $appointmentsTable->find()
+            ->select(['id'])
+            ->where(['staff_id' => $staffId])
+            ->first();
+        if ($existingApplication) {
+            return $respond(['success' => false, 'message' => 'या रिक्त पदासाठी अर्ज आधीच जतन केला आहे.'], 409);
+        }
+
+        $usedPostIds = $this->fetchTable('PostAdvertisementVacancies')->find()
+            ->select(['post_id'])
+            ->where(['post_id IS NOT' => null]);
+        $vacancy = $this->fetchTable('DdoVacantMaster')->find()
+            ->select(['id', 'pay_scale'])
+            ->innerJoin(
+                ['Schools' => 'schools'],
+                'CAST(Schools.udise_code AS VARCHAR) = DdoVacantMaster.school_udise_code'
+            )
+            ->where([
+                'DdoVacantMaster.id' => $vacancyId,
+                'DdoVacantMaster.id NOT IN' => $usedPostIds,
+                'Schools.school_close' => 'NO',
+            ])
+            ->first();
+        if (!$vacancy) {
+            return $respond(['success' => false, 'message' => 'हे रिक्त पद आता उपलब्ध नाही.'], 409);
+        }
+
+        $requiredFields = [
+            'headmastername',
+            'heademail',
+            'headmobilenumber',
+            'candidate_firstname',
+            'candidate_middlename',
+            'candidate_lastname',
+            'gender',
+            'dob_date',
+            'matrimonial_status',
+            'candidateemail',
+            'candidatemobile',
+            'panNumber',
+            'aadharNumber',
+            'nominee_name_1',
+            'nominee_dob_1',
+            'nominee_address_1',
+            'relationship_1',
+            'originalCategory',
+            'horizontalCategory',
+            'appointmentCategory',
+            'sansthaDate',
+            'aadeshDate',
+            'appointmentOrderDate',
+            'declaration',
+        ];
+        foreach ($requiredFields as $field) {
+            if (!isset($data[$field]) || !is_scalar($data[$field]) || trim((string)$data[$field]) === '') {
+                return $respond(['success' => false, 'message' => 'कृपया सर्व आवश्यक माहिती भरा.'], 400);
+            }
+            $data[$field] = (string)$data[$field];
+        }
+        foreach ([
+            'appointmentDate',
+            'courtRoster',
+            'courtOrder',
+            'courtOrderPetitionNumber',
+            'courtOrderDate',
+            'degree',
+            'post_graduate_degree',
+            'sansthaNo',
+            'aadeshNo',
+        ] as $field) {
+            if (isset($data[$field]) && !is_scalar($data[$field])) {
+                return $respond(['success' => false, 'message' => 'कृपया अर्जातील माहिती तपासून पुन्हा प्रयत्न करा.'], 400);
+            }
+            if (isset($data[$field])) {
+                $data[$field] = (string)$data[$field];
+            }
+        }
+        if ($data['declaration'] !== '1') {
+            return $respond(['success' => false, 'message' => 'अर्ज सबमिट करण्यापूर्वी घोषणेस संमती द्या.'], 400);
+        }
+        foreach (['courtRoster', 'courtOrder'] as $choiceField) {
+            if (
+                isset($data[$choiceField]) &&
+                !in_array((string)$data[$choiceField], ['1', '2'], true)
+            ) {
+                return $respond(['success' => false, 'message' => 'कृपया रोस्टर व न्यायालयीन आदेशाची माहिती तपासा.'], 400);
+            }
+        }
+
+        $isValidDate = static function ($value): bool {
+            return is_string($value) &&
+                preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) === 1 &&
+                checkdate(
+                    (int)substr($value, 5, 2),
+                    (int)substr($value, 8, 2),
+                    (int)substr($value, 0, 4)
+                );
+        };
+        foreach (['dob_date', 'nominee_dob_1', 'sansthaDate', 'aadeshDate', 'appointmentOrderDate'] as $dateField) {
+            if (!$isValidDate($data[$dateField])) {
+                return $respond(['success' => false, 'message' => 'कृपया वैध तारीख निवडा.'], 400);
+            }
+        }
+        if (!empty($data['appointmentDate']) && !$isValidDate($data['appointmentDate'])) {
+            return $respond(['success' => false, 'message' => 'कृपया नियुक्तीची वैध तारीख निवडा.'], 400);
+        }
+        if ($data['appointmentOrderDate'] < $data['sansthaDate']) {
+            return $respond(['success' => false, 'message' => 'नियुक्तीची तारीख संस्थेच्या ठरावाच्या तारखेनंतर असावी.'], 400);
+        }
+
+        if (
+            !filter_var($data['heademail'], FILTER_VALIDATE_EMAIL) ||
+            !filter_var($data['candidateemail'], FILTER_VALIDATE_EMAIL) ||
+            !preg_match('/^[6-9][0-9]{9}$/', (string)$data['headmobilenumber']) ||
+            !preg_match('/^[6-9][0-9]{9}$/', (string)$data['candidatemobile']) ||
+            !preg_match('/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/', (string)$data['panNumber']) ||
+            !preg_match('/^[0-9]{12}$/', (string)$data['aadharNumber']) ||
+            !in_array($data['gender'], ['male', 'female', 'third_gender'], true) ||
+            !in_array($data['matrimonial_status'], ['Single', 'Married', 'Divorced'], true)
+        ) {
+            return $respond(['success' => false, 'message' => 'कृपया ई-मेल, मोबाईल, PAN, आधार आणि वैयक्तिक माहिती तपासा.'], 400);
+        }
+
+        $originalCategory = filter_var($data['originalCategory'], FILTER_VALIDATE_INT);
+        $appointmentCategory = filter_var($data['appointmentCategory'], FILTER_VALIDATE_INT);
+        $horizontalCategory = filter_var($data['horizontalCategory'], FILTER_VALIDATE_INT);
+        if (
+            $originalCategory === false || $appointmentCategory === false || $horizontalCategory === false ||
+            !$this->fetchTable('CasteCategories')->find()->where(['code' => $originalCategory])->first() ||
+            !$this->fetchTable('CasteCategories')->find()->where(['code' => $appointmentCategory])->first() ||
+            !$this->fetchTable('HorizontalCategories')->find()->where(['id' => $horizontalCategory])->first()
+        ) {
+            return $respond(['success' => false, 'message' => 'कृपया वैध आरक्षण प्रवर्ग निवडा.'], 400);
+        }
+
+        if (
+            ($data['courtOrder'] ?? '') === '1' &&
+            !empty($data['courtOrderDate']) &&
+            !$isValidDate($data['courtOrderDate'])
+        ) {
+            return $respond(['success' => false, 'message' => 'कृपया न्यायालयीन आदेशाची वैध तारीख निवडा.'], 400);
+        }
+
+        $documentFields = [
+            'sscFile' => 'ssc',
+            'hscFile' => 'hsc',
+            'graduateFile' => 'graduate',
+            'postGraduateFile' => 'post_graduate',
+            'advertisementFile' => 'advertisement',
+            'signatureFile' => 'signature',
+            'markingFile' => 'marking',
+            'resolutionFile' => 'resolution',
+            'orderFile' => 'order',
+            'courtRosterFile' => 'court_roster',
+            'courtOrderFile' => 'court_order',
+            'governmentFile' => 'government',
+            'horizontalcertificateFile' => 'horizontalcertificate',
+            'casteCertificate' => 'castecertificate',
+            'casteValidity' => 'castevalidity',
+        ];
+        $requiredDocuments = [
+            'sscFile',
+            'hscFile',
+            'advertisementFile',
+            'signatureFile',
+            'markingFile',
+            'resolutionFile',
+            'orderFile',
+        ];
+        if ($originalCategory !== 1) {
+            $requiredDocuments[] = 'casteCertificate';
+            $requiredDocuments[] = 'casteValidity';
+        }
+
+        $uploads = [];
+        foreach ($documentFields as $formField => $documentType) {
+            $file = $data[$formField] ?? null;
+            if (!$file instanceof \Psr\Http\Message\UploadedFileInterface) {
+                if (in_array($formField, $requiredDocuments, true)) {
+                    return $respond(['success' => false, 'message' => 'कृपया आवश्यक PDF कागदपत्रे अपलोड करा.'], 400);
+                }
+                if ($file !== null && $file !== '') {
+                    return $respond(['success' => false, 'message' => 'कृपया वैध PDF कागदपत्रे अपलोड करा.'], 400);
+                }
+                continue;
+            }
+            if ($file->getError() === UPLOAD_ERR_NO_FILE) {
+                if (in_array($formField, $requiredDocuments, true)) {
+                    return $respond(['success' => false, 'message' => 'कृपया आवश्यक PDF कागदपत्रे अपलोड करा.'], 400);
+                }
+                continue;
+            }
+            if ($file->getError() !== UPLOAD_ERR_OK || (int)$file->getSize() < 1) {
+                return $respond(['success' => false, 'message' => 'कागदपत्र अपलोड करताना त्रुटी आली.'], 400);
+            }
+
+            $originalName = basename(str_replace('\\', '/', (string)$file->getClientFilename()));
+            if (strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) !== 'pdf') {
+                return $respond(['success' => false, 'message' => 'फक्त PDF कागदपत्रे अपलोड करा.'], 400);
+            }
+            $stream = $file->getStream();
+            $signature = $stream->read(5);
+            if ($stream->isSeekable()) {
+                $stream->rewind();
+            }
+            if ($signature !== '%PDF-') {
+                return $respond(['success' => false, 'message' => 'अपलोड केलेली फाइल वैध PDF नाही.'], 400);
+            }
+
+            $uploads[] = [
+                'field' => $formField,
+                'type' => $documentType,
+                'file' => $file,
+                'original_name' => $originalName,
+                'file_size' => (int)$file->getSize(),
+            ];
+        }
+
+        if (($data['courtOrder'] ?? '') !== '1') {
+            $data['courtOrderPetitionNumber'] = null;
+            $data['courtOrderDate'] = null;
+        }
+        if (($data['courtRoster'] ?? '') !== '1') {
+            $uploads = array_values(array_filter(
+                $uploads,
+                static fn(array $upload): bool => $upload['field'] !== 'courtRosterFile'
+            ));
+        }
+        if (($data['courtOrder'] ?? '') !== '1') {
+            $uploads = array_values(array_filter(
+                $uploads,
+                static fn(array $upload): bool => $upload['field'] !== 'courtOrderFile'
+            ));
+        }
+
+        $candidateName = trim(
+            (string)$data['candidate_firstname'] . ' ' .
+            (string)$data['candidate_middlename'] . ' ' .
+            (string)$data['candidate_lastname']
+        );
+        $appointment = $appointmentsTable->newEntity([
+            'staff_id' => $staffId,
+            'candidate_firstname' => trim((string)$data['candidate_firstname']),
+            'candidate_middlename' => trim((string)$data['candidate_middlename']),
+            'candidate_lastname' => trim((string)$data['candidate_lastname']),
+            'candidate_name' => $candidateName,
+            'nominee_name_1' => trim((string)$data['nominee_name_1']),
+            'nominee_address_1' => trim((string)$data['nominee_address_1']),
+            'nominee_dob_1' => $data['nominee_dob_1'],
+            'relationship_1' => trim((string)$data['relationship_1']),
+            'percentage_1' => 100,
+            'appointment_date' => !empty($data['appointmentDate']) ? $data['appointmentDate'] : null,
+            'pan_number' => strtoupper(trim((string)$data['panNumber'])),
+            'aadhar_number' => trim((string)$data['aadharNumber']),
+            'headmastername' => trim((string)$data['headmastername']),
+            'heademail' => trim((string)$data['heademail']),
+            'headmobilenumber' => trim((string)$data['headmobilenumber']),
+            'gender' => $data['gender'],
+            'dob_date' => $data['dob_date'],
+            'matrimonial_status' => $data['matrimonial_status'],
+            'candidateemail' => trim((string)$data['candidateemail']),
+            'candidatemobile' => trim((string)$data['candidatemobile']),
+            'pay_scale' => $vacancy->pay_scale,
+            'graduate_degree' => $data['degree'] ?? null,
+            'post_graduate_degree' => $data['post_graduate_degree'] ?? null,
+            'original_category' => $originalCategory,
+            'appointment_category' => $appointmentCategory,
+            'horizontal_category' => $horizontalCategory,
+            'status' => 'submitted',
+            'roster' => ($data['courtRoster'] ?? '') === '1',
+            'court_order' => ($data['courtOrder'] ?? '') === '1',
+            'court_order_petition_number' => $data['courtOrderPetitionNumber'] ?? null,
+            'court_order_date' => $data['courtOrderDate'] ?? null,
+            'sanstha_date' => $data['sansthaDate'],
+            'appointment_order_date' => $data['appointmentOrderDate'],
+            'sanstha_no' => trim((string)($data['sansthaNo'] ?? '')),
+            'aadesh_date' => $data['aadeshDate'],
+            'aadesh_no' => trim((string)($data['aadeshNo'] ?? '')),
+        ]);
+        if ($appointment->hasErrors()) {
+            return $respond(['success' => false, 'message' => 'अर्जातील माहिती तपासून पुन्हा प्रयत्न करा.'], 400);
+        }
+
+        $createdFiles = [];
+        $uploadDirectory = WWW_ROOT . 'uploads' . DS . 'staff' . DS . $staffId;
+        try {
+            if ($uploads !== [] && !is_dir($uploadDirectory) &&
+                !mkdir($uploadDirectory, 0775, true) && !is_dir($uploadDirectory)
+            ) {
+                throw new \RuntimeException('Unable to create the document directory.');
+            }
+
+            $documentsTable = $appointmentsTable
+                ->getAssociation('StaffOnboardingDocuments')
+                ->getTarget();
+            $documents = [];
+            foreach ($uploads as $upload) {
+                $fileName = $upload['type'] . '_' . bin2hex(random_bytes(12)) . '.pdf';
+                $filePath = $uploadDirectory . DS . $fileName;
+                $upload['file']->moveTo($filePath);
+                $createdFiles[] = $filePath;
+                $documents[] = $documentsTable->newEntity([
+                    'document_type' => $upload['type'],
+                    'file_name' => $fileName,
+                    'original_name' => $upload['original_name'],
+                    'file_path' => 'uploads/staff/' . $staffId . '/' . $fileName,
+                    'file_size' => $upload['file_size'],
+                    'mime_type' => 'application/pdf',
+                ]);
+            }
+            $appointment->set('staff_onboarding_documents', $documents);
+
+            $savedAppointment = $appointmentsTable->getConnection()->transactional(
+                function () use ($appointmentsTable, $appointment) {
+                    $existing = $appointmentsTable->find()
+                        ->select(['id'])
+                        ->where(['staff_id' => $appointment->staff_id])
+                        ->first();
+                    if ($existing) {
+                        throw new \RuntimeException('An application already exists for this vacant post.');
+                    }
+                    if (!$appointmentsTable->save($appointment, [
+                        'associated' => ['StaffOnboardingDocuments'],
+                    ])) {
+                        throw new \RuntimeException('The appointment record could not be saved.');
+                    }
+                    return $appointment;
+                }
+            );
+        } catch (\Throwable $exception) {
+            foreach ($createdFiles as $createdFile) {
+                if (is_file($createdFile)) {
+                    unlink($createdFile);
+                }
+            }
+            \Cake\Log\Log::error(
+                'Division Clerk vacant-post application save failed: ' . $exception->getMessage()
+            );
+            $alreadyExists = str_contains($exception->getMessage(), 'already exists');
+            $message = $alreadyExists
+                ? 'या रिक्त पदासाठी अर्ज आधीच जतन केला आहे.'
+                : 'अर्ज जतन करता आला नाही. कृपया पुन्हा प्रयत्न करा.';
+            return $respond(['success' => false, 'message' => $message], $alreadyExists ? 409 : 500);
+        }
+
+        return $respond([
+            'success' => true,
+            'message' => 'अर्ज यशस्वीरीत्या जतन केला.',
+            'id' => $savedAppointment->id,
+        ], 201);
+    }
+
     public function vacantPostOptions()
     {
         $this->request->allowMethod(['post', 'ajax']);
@@ -1165,8 +1597,10 @@ class DivisionClerkController extends AppController
         $usedPostIds = $this->fetchTable('PostAdvertisementVacancies')->find()
             ->select(['post_id'])
             ->where(['post_id IS NOT' => null]);
-        $vacancies = $this->fetchTable('DdoVacantMaster')->find()
+        $vacanciesQuery = $this->fetchTable('DdoVacantMaster')->find();
+        $vacancies = $vacanciesQuery
             ->select([
+                'id' => $vacanciesQuery->func()->min('DdoVacantMaster.id'),
                 'post_id' => 'DdoVacantMaster.post_id',
                 'post_name' => 'DdoVacantMaster.post_name',
                 'pay_scale' => 'DdoVacantMaster.pay_scale',
@@ -1174,14 +1608,26 @@ class DivisionClerkController extends AppController
                 'school_name' => 'Schools.school_name',
                 'udise_code' => 'Schools.udise_code',
             ])
-            ->distinct()
             ->innerJoin(
                 ['Schools' => 'schools'],
                 'CAST(Schools.udise_code AS VARCHAR) = DdoVacantMaster.school_udise_code'
             )
+            ->leftJoin(
+                ['ExistingApplications' => 'staff_onboarding_appointments'],
+                "ExistingApplications.staff_id = CONCAT('ddo_vacant_', DdoVacantMaster.id)"
+            )
             ->where([
                 'Schools.id' => $schoolId,
                 'DdoVacantMaster.id NOT IN' => $usedPostIds,
+                'ExistingApplications.id IS' => null,
+            ])
+            ->group([
+                'DdoVacantMaster.post_id',
+                'DdoVacantMaster.post_name',
+                'DdoVacantMaster.pay_scale',
+                'DdoVacantMaster.appointment_category',
+                'Schools.school_name',
+                'Schools.udise_code',
             ])
             ->order(['DdoVacantMaster.post_name' => 'ASC'])
             ->all()

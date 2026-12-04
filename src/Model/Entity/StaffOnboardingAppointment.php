@@ -33,6 +33,7 @@ class StaffOnboardingAppointment extends Entity
         'matrimonial_status' => true,
         'candidateemail' => true,
         'candidatemobile' => true,
+        'pay_scale' => true,
         'graduate_degree' => true,
         'post_graduate_degree' => true,
         'period' => true,
