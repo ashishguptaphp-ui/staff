@@ -602,6 +602,7 @@
                 <th>शाळेचे नाव</th> 
                  <th>UDISE Code</th> 
                 <th>पदाचे नाव</th>
+                <th>Post ID</th>
             </tr>
             </thead>
             <tbody>   
@@ -610,11 +611,11 @@
                             foreach ($vacanciesBySchoolLevel as $schoolLevel => $levelVacancies):
                             ?>
                             <tr class="table-secondary">
-                                <th colspan="4"><?= h($schoolLevelLabels[$schoolLevel]) ?></th>
+                                <th colspan="5"><?= h($schoolLevelLabels[$schoolLevel]) ?></th>
                             </tr>
                             <?php if (empty($levelVacancies)): ?>
                             <tr>
-                                <td colspan="4" class="text-center text-muted">No record found.</td>
+                                <td colspan="5" class="text-center text-muted">No record found.</td>
                             </tr>
                             <?php else: ?>
                             <?php foreach ($levelVacancies as $vacant): ?>
@@ -622,7 +623,8 @@
                                 <td> <?= h($idx) ?>.</td>
                                 <td><?= h($vacant->school_name) ?></td>
                                 <td><?= h($vacant->udise_code) ?></td>                                    
-                                <td><?= h($vacant->post_name) ?></td>                                   
+                                <td><?= h($vacant->post_name) ?></td>  
+                                <td><?= h($vacant->post_id) ?></td>                                   
                             </tr>
                             <?php $idx++; endforeach; ?>
                             <?php endif; ?>

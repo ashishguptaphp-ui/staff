@@ -777,7 +777,12 @@
                 <th>कृती</th>
             </tr>
             </thead>
-            <tbody>                        
+            <tbody>  
+                  <?php if (count($ng2g) === 0): ?>
+                    <tr>
+                        <td colspan="5" class="text-center text-muted">No records found.</td>
+                    </tr>
+                <?php else: ?>                       
                 <?php 
                 $idx =1;
                foreach ($ng2g as $request): 
@@ -840,6 +845,7 @@
                     </td>
                 </tr>
                 <?php $idx++; endforeach; ?>
+                   <?php endif; ?>
             </tbody>
         </table>
        

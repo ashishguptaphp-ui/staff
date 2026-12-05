@@ -3068,7 +3068,8 @@ private function findWkhtmltopdfBinary(): ?string
         $postWorkingTable = $this->fetchTable('PostWorking');
 
         $postAdvertisementTable = $this->fetchTable('PostAdvertisement');
-        $ng2g = $postAdvertisementTable->getAdvertisementHSList();     
+        echo "<pre>";print_r($this->dcode);exit;
+        $ng2g = $postAdvertisementTable->getAdvertisementHSdistrictList(null, null, null, (int)$this->dcode);     
        
 
         $ddovacantTable = $this->fetchTable('DdoVacantMaster');    

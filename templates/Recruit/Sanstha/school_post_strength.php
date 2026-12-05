@@ -147,7 +147,7 @@
                                 <td class="text-end"><?= h($post['working_posts']) ?></td>
                                 <td class="text-end fw-semibold"><?= h($post['vacant_posts']) ?></td>
                                 <td>
-                                    <?php if ($post['vacant_posts'] >= 1 && !$post['post_created']): ?>
+                                    <?php if ($post['created_post_count'] < $post['vacant_posts']): ?>
                                         <?= $this->Form->create(null, [
                                             'url' => [
                                                 'prefix' => 'Recruit',

@@ -185,8 +185,7 @@ class PostAdvertisementTable extends Table
                     });
 
         if ($districtCode !== null) {
-            $query
-                    ->innerJoin(
+            $query->innerJoin(
                         ['Sansthas' => 'sansthas'],
                         'Sansthas.code = PostAdvertisement.institution_code'
                     )
@@ -195,4 +194,45 @@ class PostAdvertisementTable extends Table
 
         return $query->all();
     }
+
+
+ public function getAdvertisementHSdistrictList($isPrimary = null,$isSecondary = null,$isHigherSecondary = null, ?int $districtCode = null)
+    {
+         $query =  $this->find()
+            ->select([
+                'PostAdvertisement.id',
+                'PostAdvertisement.institution_name',
+                'PostAdvertisement.institution_code',
+                'PostAdvertisement.created_at',
+                'PostAdvertisement.status',
+                'vacancy_count' => $this->find()
+                    ->func()
+                    ->count('PostAdvertisementVacancies.id'),
+            ])
+            ->leftJoinWith('PostAdvertisementVacancies')
+            ->group([
+                'PostAdvertisement.id',
+            ])
+            ->order([
+                'PostAdvertisement.created_at' => 'DESC',
+            ])  
+             ->where([
+                'is_direct_approved' => 0
+            ])
+            ->where(function ($exp) {
+                    return $exp->or([
+                        'PostAdvertisement.higher_secondary' => 1,
+                    ]);
+                });      
+             if ($districtCode !== null) {
+                    $query->innerJoin(
+                                ['Sansthas' => 'sansthas'],
+                                'Sansthas.code = PostAdvertisement.institution_code'
+                            )
+                            ->where(['Sansthas.district_code' => $districtCode]);
+                }
+
+        return $query->all();
+    }
+
 }

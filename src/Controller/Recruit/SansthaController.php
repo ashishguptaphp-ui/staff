@@ -650,27 +650,31 @@ class SansthaController extends AppController
                         (string)$selectedSchool->udise_code
                     );
                     $vacantMasterTable = TableRegistry::getTableLocator()->get('DdoVacantMaster');
-                    $createdPostIds = $vacantMasterTable->find()
-                        ->select(['post_id'])
+                    $createdPosts = $vacantMasterTable->find()
+                        ->select(['post_id', 'sanch_post_id'])
                         ->where([
                             'school_udise_code' => (string)$selectedSchool->udise_code,
                         ])
                         ->all()
-                        ->extract('post_id')
-                        ->toList();
-                    $createdPostIds = array_fill_keys(
-                        array_map('strval', $createdPostIds),
-                        true
-                    );
+                        ->toArray();
+                    $createdPostCounts = [];
+                    foreach ($createdPosts as $createdPost) {
+                        $createdPostId = $createdPost->sanch_post_id ?? $createdPost->post_id;
+                        if ($createdPostId !== null) {
+                            $key = (string)$createdPostId;
+                            $createdPostCounts[$key] = ($createdPostCounts[$key] ?? 0) + 1;
+                        }
+                    }
 
                     foreach ($postStrength as &$post) {
                         $post['sanctioned_posts'] = (int)$post['sanctioned_posts'];
                         $post['working_posts'] = (int)$post['working_posts'];
-                        $post['post_created'] = isset($createdPostIds[(string)$post['post_id']]);
                         $post['vacant_posts'] = max(
                             0,
                             $post['sanctioned_posts'] - $post['working_posts']
                         );
+                        $post['created_post_count'] =
+                            $createdPostCounts[(string)$post['post_id']] ?? 0;
 
                         $totals['sanctioned_posts'] += $post['sanctioned_posts'];
                         $totals['working_posts'] += $post['working_posts'];
@@ -746,51 +750,93 @@ class SansthaController extends AppController
         }
 
         $vacantMasterTable = TableRegistry::getTableLocator()->get('DdoVacantMaster');
-        $existingPost = $vacantMasterTable->find()
+        $existingPostCount = $vacantMasterTable->find()
             ->where([
                 'school_udise_code' => (string)$school->udise_code,
-                'post_id' => (int)$postId,
+                'OR' => [
+                    'sanch_post_id' => (int)$postId,
+                    'post_id' => (int)$postId,
+                ],
             ])
-            ->first();
+            ->count();
 
-        if ($existingPost) {
-            $this->Flash->error('This post already exists for the selected school.');
+        $postsToCreate = $vacantCount - $existingPostCount;
+        if ($postsToCreate < 1) {
+            $this->Flash->error('All vacant posts already exist for the selected school.');
             return $this->redirect($redirectUrl);
         }
 
-        $ddoMasterTable = TableRegistry::getTableLocator()->get('DdoMaster', [
-            'table' => 'ddo_master',
-            'className' => \Cake\ORM\Table::class,
-        ]);
-        $ddo = $ddoMasterTable->find()
+        $workingPostDetailsTable = TableRegistry::getTableLocator()->get('NonteachingWorkingPostDetails');
+        $workingPostDdo = $workingPostDetailsTable->find()
             ->select(['ddo_code'])
-            ->where(['school_udise_code' => (string)$school->udise_code])
+            ->where([
+                'school_udise_id' => (string)$school->udise_code,
+                'ddo_code IS NOT' => null,
+            ])
+            ->orderBy(['ddo_code' => 'ASC'])
             ->first();
+        $ddoCode = trim((string)($workingPostDdo->ddo_code ?? ''));
 
-        if (!$ddo || empty($ddo->ddo_code)) {
-            $this->Flash->error('DDO details are not available for this school. Sync DDO data first.');
-            return $this->redirect($redirectUrl);
+        if ($ddoCode === '') {
+            $ddoMasterTable = TableRegistry::getTableLocator()->get('DdoMaster', [
+                'table' => 'ddo_master',
+                'className' => \Cake\ORM\Table::class,
+            ]);
+            $ddo = $ddoMasterTable->find()
+                ->select(['ddo_code'])
+                ->where(['school_udise_code' => (string)$school->udise_code])
+                ->first();
+            $ddoCode = trim((string)($ddo->ddo_code ?? ''));
         }
 
         $postName = trim((string)$vacantPost['post_name']);
-        preg_match('/^(.*?)(\d+)$/', $postName, $matches);
-        $entity = $vacantMasterTable->newEntity([
-            'school_udise_code' => (string)$school->udise_code,
-            'post_id' => random_int(100000000000, 999999999999),
-            'sanch_post_id' => (int)$postId,
-            'post_name' => trim($matches[1] ?? $postName),
-            'post_name_code' => $matches[2] ?? '',
-            'ddo_code' => $ddo->ddo_code,
-            'pay_scale' => null,
-        ]);
+        $createdCount = 0;
+        for ($index = 0; $index < $postsToCreate; $index++) {
+            do {
+                $generatedPostId = random_int(100000000000, 999999999999);
+                $postIdExists = $vacantMasterTable->find()
+                    ->where(['post_id' => $generatedPostId])
+                    ->first();
+            } while ($postIdExists);
 
-        if (!$vacantMasterTable->save($entity, ['checkRules' => false])) {
-            Log::error('Failed to create vacant post for school ' . $school->udise_code . ' and post ' . $postId);
-            $this->Flash->error('The post could not be created. Please try again.');
-            return $this->redirect($redirectUrl);
+            $entity = $vacantMasterTable->newEntity([
+                'school_udise_code' => (string)$school->udise_code,
+                'post_id' => $generatedPostId,
+                'sanch_post_id' => (int)$postId,
+                'post_name' => $postName,
+                'ddo_code' => $ddoCode !== '' ? $ddoCode : null,
+                'pay_scale' => $vacantPost['salary'] ?? null,
+            ]);
+
+            if (!$vacantMasterTable->save($entity, ['checkRules' => false])) {
+                Log::error(
+                    'Failed to create vacant post for school '
+                    . $school->udise_code
+                    . ', sanctioned post '
+                    . $postId
+                    . ': '
+                    . json_encode($entity->getErrors())
+                );
+                $this->Flash->error(
+                    'Created '
+                    . $createdCount
+                    . ' of '
+                    . $postsToCreate
+                    . ' vacant posts. Please retry to create the remaining posts.'
+                );
+                return $this->redirect($redirectUrl);
+            }
+
+            $createdCount++;
         }
 
-        $this->Flash->success('Vacant post created successfully.');
+        $this->Flash->success(
+            'Created '
+            . $createdCount
+            . ' vacant '
+            . ($createdCount === 1 ? 'post' : 'posts')
+            . ' successfully.'
+        );
         return $this->redirect($redirectUrl);
     }
 
@@ -804,33 +850,35 @@ class SansthaController extends AppController
                     SELECT
                         post_type,
                         post_id,
-                        MAX(post_desc) AS post_name
+                        MAX(post_desc) AS post_name,
+                        MAX(salary) AS salary
                     FROM nonteaching_post_master
                     WHERE status = 1
                     GROUP BY post_type, post_id
                 ),
                 active_post_ids AS (
-                    SELECT DISTINCT post_id
+                    SELECT
+                        post_id,
+                        MAX(salary) AS salary
                     FROM active_posts
+                    GROUP BY post_id
                 ),
                 working AS (
                     SELECT
                         d.post_id,
                         MAX(d.post_name) AS post_name,
+                        MAX(api.salary) AS salary,
                         SUM(COALESCE(d.total_staff, 0)) AS working_posts
                     FROM nonteaching_working_post_details d
+                    INNER JOIN active_post_ids api ON api.post_id = d.post_id
                     WHERE d.school_udise_id = :school_code
-                        AND EXISTS (
-                            SELECT 1
-                            FROM active_post_ids api
-                            WHERE api.post_id = d.post_id
-                        )
                     GROUP BY d.post_id
                 ),
                 sanctioned AS (
                     SELECT
                         n.postid AS post_id,
                         COALESCE(MAX(pm.post_name), MAX(n.postid::text)) AS post_name,
+                        MAX(pm.salary) AS salary,
                         SUM(COALESCE(n.sanctioned_aided, 0)) AS sanctioned_posts
                     FROM nonteaching_sanch_post_master n
                     INNER JOIN active_posts pm
@@ -843,6 +891,7 @@ class SansthaController extends AppController
                 SELECT
                     COALESCE(s.post_id, w.post_id) AS post_id,
                     COALESCE(s.post_name, w.post_name) AS post_name,
+                    COALESCE(s.salary, w.salary) AS salary,
                     COALESCE(s.sanctioned_posts, 0) AS sanctioned_posts,
                     COALESCE(w.working_posts, 0) AS working_posts
                 FROM sanctioned s
