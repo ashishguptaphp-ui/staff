@@ -3048,7 +3048,14 @@ private function findWkhtmltopdfBinary(): ?string
         $districts = $districtTable->find()->all();
         $regionTable = TableRegistry::getTableLocator()->get('Regions');
         $regions = $regionTable->find()->all();
-        
+
+       $regiondistricts = $districtTable->find()
+                            ->select(['code'])
+                            ->where(['region_id' => $this->did])
+                            ->all()
+                            ->extract('code')
+                            ->toList();
+
         $this->Authorization->skipAuthorization();
         $this->viewBuilder()->setLayout('recruit/division');
 
@@ -3068,8 +3075,7 @@ private function findWkhtmltopdfBinary(): ?string
         $postWorkingTable = $this->fetchTable('PostWorking');
 
         $postAdvertisementTable = $this->fetchTable('PostAdvertisement');
-        echo "<pre>";print_r($this->dcode);exit;
-        $ng2g = $postAdvertisementTable->getAdvertisementHSdistrictList(null, null, null, (int)$this->dcode);     
+        $ng2g = $postAdvertisementTable->getAdvertisementHSdistrictList(null, null, null, $regiondistricts);     
        
 
         $ddovacantTable = $this->fetchTable('DdoVacantMaster');    

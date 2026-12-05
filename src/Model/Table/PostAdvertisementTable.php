@@ -196,7 +196,7 @@ class PostAdvertisementTable extends Table
     }
 
 
- public function getAdvertisementHSdistrictList($isPrimary = null,$isSecondary = null,$isHigherSecondary = null, ?int $districtCode = null)
+ public function getAdvertisementHSdistrictList($isPrimary = null,$isSecondary = null,$isHigherSecondary = null, ?array $districtCodes = null)
     {
          $query =  $this->find()
             ->select([
@@ -224,13 +224,15 @@ class PostAdvertisementTable extends Table
                         'PostAdvertisement.higher_secondary' => 1,
                     ]);
                 });      
-             if ($districtCode !== null) {
-                    $query->innerJoin(
-                                ['Sansthas' => 'sansthas'],
-                                'Sansthas.code = PostAdvertisement.institution_code'
-                            )
-                            ->where(['Sansthas.district_code' => $districtCode]);
-                }
+         if (!empty($districtCodes)) {
+                        $query->innerJoin(
+                            ['Sansthas' => 'sansthas'],
+                            'Sansthas.code = PostAdvertisement.institution_code'
+                        )
+                        ->where([
+                            'Sansthas.district_code IN' => $districtCodes
+                        ]);
+            }
 
         return $query->all();
     }
