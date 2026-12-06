@@ -383,6 +383,10 @@
                         <input class="form-control" type="file" id="advertisementFile" name="advertisementFile" accept=".pdf" required>
                     </div>
                     <div class="col-md-4">
+                        <label class="form-label" for="approvalLetterFile">जाहिरात मंजुरी पत्र <span class="text-danger">*</span></label>
+                        <input class="form-control" type="file" id="approvalLetterFile" name="approvalLetterFile" accept=".pdf" required>
+                    </div>
+                    <div class="col-md-4">
                         <label class="form-label" for="governmentFile">शासन / संस्थापक वाढीव पद अनुज्ञेय आदेश</label>
                         <input class="form-control" type="file" id="governmentFile" name="governmentFile" accept=".pdf">
                     </div>
@@ -559,7 +563,13 @@
                             }
 
                             $status.removeClass('d-none').addClass('alert alert-success').text(response.message);
-                            $form.find(':input').prop('disabled', true);
+                            window.location.assign(
+                                <?= json_encode($this->Url->build([
+                                    'prefix' => 'Recruit',
+                                    'controller' => 'DivisionClerk',
+                                    'action' => 'staffSeniorityList',
+                                ])) ?>
+                            );
                         }).fail(function (xhr) {
                             const message = xhr.responseJSON && xhr.responseJSON.message
                                 ? xhr.responseJSON.message

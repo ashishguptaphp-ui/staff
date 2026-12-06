@@ -1123,10 +1123,24 @@ class DivisionClerkController extends AppController
             ->select(['post_id'])
             ->where(['post_id IS NOT' => null]);
         $vacancy = $this->fetchTable('DdoVacantMaster')->find()
-            ->select(['id', 'pay_scale'])
+            ->select([
+                'id' => 'DdoVacantMaster.id',
+                'pay_scale' => 'DdoVacantMaster.pay_scale',
+                'post_id' => 'DdoVacantMaster.post_id',
+                'post_name' => 'DdoVacantMaster.post_name',
+                'school_udise_code' => 'DdoVacantMaster.school_udise_code',
+                'school_name' => 'Schools.school_name',
+                'highest_class' => 'Schools.highest_class',
+                'institution_code' => 'Sansthas.code',
+                'institution_name' => 'Sansthas.name',
+            ])
             ->innerJoin(
                 ['Schools' => 'schools'],
                 'CAST(Schools.udise_code AS VARCHAR) = DdoVacantMaster.school_udise_code'
+            )
+            ->innerJoin(
+                ['Sansthas' => 'sansthas'],
+                'Sansthas.code = Schools.sanstha_code'
             )
             ->where([
                 'DdoVacantMaster.id' => $vacancyId,
@@ -1329,6 +1343,29 @@ class DivisionClerkController extends AppController
             ];
         }
 
+        $approvalLetterFile = $data['approvalLetterFile'] ?? null;
+        if (
+            !$approvalLetterFile instanceof \Psr\Http\Message\UploadedFileInterface ||
+            $approvalLetterFile->getError() !== UPLOAD_ERR_OK ||
+            (int)$approvalLetterFile->getSize() < 1
+        ) {
+            return $respond(['success' => false, 'message' => 'जाहिरात मंजुरी पत्राची PDF अपलोड करा.'], 400);
+        }
+        $approvalLetterName = basename(
+            str_replace('\\', '/', (string)$approvalLetterFile->getClientFilename())
+        );
+        if (strtolower(pathinfo($approvalLetterName, PATHINFO_EXTENSION)) !== 'pdf') {
+            return $respond(['success' => false, 'message' => 'जाहिरात मंजुरी पत्र PDF स्वरूपात अपलोड करा.'], 400);
+        }
+        $approvalLetterStream = $approvalLetterFile->getStream();
+        $approvalLetterSignature = $approvalLetterStream->read(5);
+        if ($approvalLetterStream->isSeekable()) {
+            $approvalLetterStream->rewind();
+        }
+        if ($approvalLetterSignature !== '%PDF-') {
+            return $respond(['success' => false, 'message' => 'अपलोड केलेले जाहिरात मंजुरी पत्र वैध PDF नाही.'], 400);
+        }
+
         if (($data['courtOrder'] ?? '') !== '1') {
             $data['courtOrderPetitionNumber'] = null;
             $data['courtOrderDate'] = null;
@@ -1395,8 +1432,27 @@ class DivisionClerkController extends AppController
         }
 
         $createdFiles = [];
+        $approvalLetterStorage = null;
+        $approvalLetterKey = null;
         $uploadDirectory = WWW_ROOT . 'uploads' . DS . 'staff' . DS . $staffId;
         try {
+            $storageConfig = Configure::read('ESDL');
+            if (!is_array($storageConfig) || empty($storageConfig['mode'])) {
+                throw new \RuntimeException('ESDL storage configuration is missing.');
+            }
+            $approvalLetterStorage = new EsdlStorageService();
+            $approvalLetterUpload = new UploadedFile(
+                $approvalLetterFile->getStream()->getMetadata('uri'),
+                (int)$approvalLetterFile->getSize(),
+                UPLOAD_ERR_OK,
+                'approval_letter_' . bin2hex(random_bytes(8)) . '.pdf',
+                'application/pdf'
+            );
+            $approvalLetterKey = $approvalLetterStorage->upload(
+                $approvalLetterUpload,
+                $storageConfig['mode'] . '/staff/post_advertisement'
+            );
+
             if ($uploads !== [] && !is_dir($uploadDirectory) &&
                 !mkdir($uploadDirectory, 0775, true) && !is_dir($uploadDirectory)
             ) {
@@ -1423,8 +1479,28 @@ class DivisionClerkController extends AppController
             }
             $appointment->set('staff_onboarding_documents', $documents);
 
+            $postAdvertisementTable = $this->fetchTable('PostAdvertisement');
+            $postAdvertisementVacanciesTable = $this->fetchTable('PostAdvertisementVacancies');
+            $userId = $this->user_id;
             $savedAppointment = $appointmentsTable->getConnection()->transactional(
-                function () use ($appointmentsTable, $appointment) {
+                function () use (
+                    $appointmentsTable,
+                    $postAdvertisementTable,
+                    $postAdvertisementVacanciesTable,
+                    $appointment,
+                    $vacancy,
+                    $vacancyId,
+                    $userId,
+                    $approvalLetterKey
+                ) {
+                    $usedVacancy = $postAdvertisementVacanciesTable->find()
+                        ->select(['id'])
+                        ->where(['post_id' => $vacancyId])
+                        ->first();
+                    if ($usedVacancy) {
+                        throw new \RuntimeException('An application already exists for this vacant post.');
+                    }
+
                     $existing = $appointmentsTable->find()
                         ->select(['id'])
                         ->where(['staff_id' => $appointment->staff_id])
@@ -1432,6 +1508,54 @@ class DivisionClerkController extends AppController
                     if ($existing) {
                         throw new \RuntimeException('An application already exists for this vacant post.');
                     }
+
+                    $highestClass = (int)($vacancy->highest_class ?? 0);
+                    $postAdvertisement = $postAdvertisementTable->newEntity([
+                        'institution_code' => $vacancy->institution_code,
+                        'institution_name' => $vacancy->institution_name,
+                        'status' => 'approved',
+                        'created_by' => $userId,
+                        'created_at' => time(),
+                        'is_direct_approved' => 1,
+                        'approval_letter' => $approvalLetterKey,
+                        'is_primary' => 0,
+                        'secondary' => $highestClass <= 10 ? 1 : 0,
+                        'higher_secondary' => $highestClass > 10 ? 1 : 0,
+                    ]);
+                    if (!$postAdvertisementTable->save($postAdvertisement)) {
+                        throw new \RuntimeException(
+                            'Direct advertisement could not be saved: ' .
+                            json_encode($postAdvertisement->getErrors())
+                        );
+                    }
+
+                    $postAdvertisementVacancy = $postAdvertisementVacanciesTable->newEntity([
+                        'post_advertisement_id' => $postAdvertisement->id,
+                        'school_udise_code' => $vacancy->school_udise_code,
+                        'school_name' => $vacancy->school_name,
+                        'post_id' => $vacancyId,
+                        'post_code' => $vacancy->post_id,
+                        'post_name' => $vacancy->post_name,
+                        'highest_class' => $vacancy->highest_class,
+                        'pay_scale' => $vacancy->pay_scale,
+                        'category' => $appointment->appointment_category,
+                    ]);
+                    if (!$postAdvertisementVacanciesTable->save($postAdvertisementVacancy)) {
+                        throw new \RuntimeException(
+                            'Direct advertisement vacancy could not be saved: ' .
+                            json_encode($postAdvertisementVacancy->getErrors())
+                        );
+                    }
+
+                    $appointment->set('staff_id', $postAdvertisementVacancy->id);
+                    $existing = $appointmentsTable->find()
+                        ->select(['id'])
+                        ->where(['staff_id' => $appointment->staff_id])
+                        ->first();
+                    if ($existing) {
+                        throw new \RuntimeException('An application already exists for this vacant post.');
+                    }
+
                     if (!$appointmentsTable->save($appointment, [
                         'associated' => ['StaffOnboardingDocuments'],
                     ])) {
@@ -1444,6 +1568,16 @@ class DivisionClerkController extends AppController
             foreach ($createdFiles as $createdFile) {
                 if (is_file($createdFile)) {
                     unlink($createdFile);
+                }
+            }
+            if ($approvalLetterStorage && $approvalLetterKey !== null) {
+                try {
+                    $approvalLetterStorage->delete($approvalLetterKey);
+                } catch (\Throwable $cleanupException) {
+                    Log::error(
+                        'Unable to clean up direct advertisement approval letter: ' .
+                        $cleanupException->getMessage()
+                    );
                 }
             }
             \Cake\Log\Log::error(
@@ -1875,10 +2009,56 @@ class DivisionClerkController extends AppController
             ])
             ->all();
 
- $approvedLogDocuments = [];
+        $regionDistrictCodes = $districtTable->find()
+            ->select(['code'])
+            ->where(['region_id' => $this->did]);
+        $directApplications = $this->fetchTable('DdoVacantMaster')->find()
+            ->select([
+                'id' => 'DdoVacantMaster.id',
+                'post_name' => 'DdoVacantMaster.post_name',
+                'school_name' => 'Schools.school_name',
+                'udise_code' => 'Schools.udise_code',
+                'post_id' => 'DdoVacantMaster.post_id',
+                'category' => 'DdoVacantMaster.appointment_category',
+                'status' => 'SOA.status',
+                'soa_id' => 'SOA.id',
+                'is_onboarding_submitted' => 'CASE
+                    WHEN SOA.id IS NOT NULL THEN 1
+                    ELSE 0
+                END',
+            ])
+            ->innerJoin(
+                ['Schools' => 'schools'],
+                'CAST(Schools.udise_code AS VARCHAR) = DdoVacantMaster.school_udise_code'
+            )
+            ->innerJoin(
+                ['Sansthas' => 'sansthas'],
+                'Sansthas.code = Schools.sanstha_code'
+            )
+            ->innerJoin(
+                ['SOA' => 'staff_onboarding_appointments'],
+                'CAST(SOA.staff_id AS TEXT) = CAST(DdoVacantMaster.id AS TEXT)'
+            )
+            ->where([
+                'Sansthas.district_code IN' => $regionDistrictCodes,
+                'Schools.school_close' => 'NO',
+            ])
+            ->order([
+                'SOA.created_at' => 'DESC',
+                'DdoVacantMaster.id' => 'ASC',
+            ])
+            ->all();
+
+        $applicationsById = [];
+        foreach (array_merge($directApplications->toArray(), $ng2g->toArray()) as $application) {
+            $applicationsById[(int)$application->soa_id] = $application;
+        }
+        $ng2g = array_values($applicationsById);
+
+        $approvedLogDocuments = [];
         $applicationIds = array_map(static function ($post): int {
             return (int)$post->soa_id;
-        }, $ng2g->toArray());
+        }, $ng2g);
 
         if ($applicationIds !== []) {
             $logsTable = $this->fetchTable('StaffOnboardApplicationLogs');
