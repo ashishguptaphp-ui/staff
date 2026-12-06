@@ -403,12 +403,21 @@
             font-size: 0.8rem;
             margin-bottom: 0;
         }
+        .message.success {
+            padding: 0.75rem 1rem;
+            margin: 0.75rem 1rem;
+            color: #0a3622;
+            background-color: #d1e7dd;
+            border: 1px solid #a3cfbb;
+            border-radius: 0.375rem;
+        }
     </style>
 </head>
 <body>
         
     <?= $this->element('recruit/sanstha/header') ?>
 
+    <?= $this->Flash->render() ?>
     
     <?= $this->fetch('content') ?>
 

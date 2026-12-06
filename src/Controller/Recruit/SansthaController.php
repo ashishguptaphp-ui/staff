@@ -792,51 +792,100 @@ class SansthaController extends AppController
         $postName = trim((string)$vacantPost['post_name']);
         $createdCount = 0;
         for ($index = 0; $index < $postsToCreate; $index++) {
-            do {
-                $generatedPostId = random_int(100000000000, 999999999999);
-                $postIdExists = $vacantMasterTable->find()
-                    ->where(['post_id' => $generatedPostId])
-                    ->first();
-            } while ($postIdExists);
 
-            $entity = $vacantMasterTable->newEntity([
-                'school_udise_code' => (string)$school->udise_code,
-                'post_id' => $generatedPostId,
-                'sanch_post_id' => (int)$postId,
-                'post_name' => $postName,
-                'ddo_code' => $ddoCode !== '' ? $ddoCode : null,
-                'pay_scale' => $vacantPost['salary'] ?? null,
-            ]);
+            try {
 
-            if (!$vacantMasterTable->save($entity, ['checkRules' => false])) {
-                Log::error(
-                    'Failed to create vacant post for school '
-                    . $school->udise_code
-                    . ', sanctioned post '
-                    . $postId
-                    . ': '
-                    . json_encode($entity->getErrors())
+                // Generate unique 12-digit post ID
+                do {
+                    $generatedPostId = random_int(100000000000, 999999999999);
+
+                    $postIdExists = $vacantMasterTable->find()
+                        ->where(['post_id' => $generatedPostId])
+                        ->first();
+
+                } while ($postIdExists);
+
+                Log::debug('========== VACANT POST INSERT START ==========');
+                Log::debug('School UDISE: ' . $school->udise_code);
+                Log::debug('Sanctioned Post ID: ' . $postId);
+                Log::debug('Generated Post ID: ' . $generatedPostId);
+                Log::debug('Post Name: ' . $postName);
+                Log::debug('DDO Code: ' . $ddoCode);
+
+                // Create entity
+                $entity = $vacantMasterTable->newEntity([
+                    'school_udise_code' => (string)$school->udise_code,
+                    'post_id' => $generatedPostId,
+                    'sanch_post_id' => (int)$postId,
+                    'post_name' => $postName,
+                    'ddo_code' => $ddoCode !== '' ? $ddoCode : null,
+                    'pay_scale' => $vacantPost['salary'] ?? null,
+                ]);
+
+                // Log entity data
+                Log::debug('Entity Data: ' . json_encode(
+                    $entity->toArray(),
+                    JSON_UNESCAPED_UNICODE
+                ));
+
+                // Save record
+                $savedEntity = $vacantMasterTable->save(
+                    $entity,
+                    ['checkRules' => false]
                 );
+
+                if (!$savedEntity) {
+
+                    Log::error('========== VACANT POST SAVE FAILED ==========');
+
+                    Log::error('Entity Errors: ' . json_encode(
+                        $entity->getErrors(),
+                        JSON_UNESCAPED_UNICODE
+                    ));
+
+                    Log::error('Entity Data: ' . json_encode(
+                        $entity->toArray(),
+                        JSON_UNESCAPED_UNICODE
+                    ));
+
+                    Log::error('Generated Post ID: ' . $generatedPostId);
+
+                    $this->Flash->error(
+                        'Failed to save vacant post. Please check error logs.'
+                    );
+
+                    return $this->redirect($redirectUrl);
+                }
+
+                Log::info('========== VACANT POST SAVE SUCCESS ==========');
+                Log::info('Database Record ID: ' . $savedEntity->id);
+                Log::info('Generated Post ID: ' . $savedEntity->post_id);
+
+                $createdCount++;
+
+            } catch (\Throwable $e) {
+
+                Log::error('========== DATABASE INSERT EXCEPTION ==========');
+                Log::error('Error Message: ' . $e->getMessage());
+                Log::error('Error File: ' . $e->getFile());
+                Log::error('Error Line: ' . $e->getLine());
+                Log::error('Stack Trace: ' . $e->getTraceAsString());
+
+                if ($e instanceof \PDOException) {
+                    Log::error('PDO Error Information: ' . json_encode(
+                        $e->errorInfo ?? []
+                    ));
+                }
+
                 $this->Flash->error(
-                    'Created '
-                    . $createdCount
-                    . ' of '
-                    . $postsToCreate
-                    . ' vacant posts. Please retry to create the remaining posts.'
+                    'Database error occurred. Please check logs/error.log.'
                 );
+
                 return $this->redirect($redirectUrl);
             }
-
-            $createdCount++;
         }
 
-        $this->Flash->success(
-            'Created '
-            . $createdCount
-            . ' vacant '
-            . ($createdCount === 1 ? 'post' : 'posts')
-            . ' successfully.'
-        );
+        $this->Flash->success('Vacant posts created successfully.');
         return $this->redirect($redirectUrl);
     }
 
