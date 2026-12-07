@@ -946,7 +946,7 @@ class DistrictClerkController extends AppController
                 'DdoVacantMaster.post_name' => 'ASC',
             ])
             ->all();
-
+//available-vacant-posts
         $this->set('vacancies', $vacancies);
     }
 
@@ -979,15 +979,103 @@ class DistrictClerkController extends AppController
             )
             ->where([
                 'DdoVacantMaster.id IN' => $mappedPostIds,
-                'Sansthas.district_code' => (int)$this->dcode,
+                //'Sansthas.district_code' => (int)$this->dcode,
             ])
             ->order([
                 'Schools.school_name' => 'ASC',
                 'DdoVacantMaster.post_name' => 'ASC',
             ])
             ->all();
-
+//not-available-vacant-posts
         $this->set('vacancies', $vacancies);
+    }
+
+    public function sansthaSchoolApplications()
+    {
+        $this->Authorization->skipAuthorization();
+        $this->viewBuilder()->setLayout('recruit-district-clerk');
+
+        $appointmentsTable = $this->fetchTable('StaffOnboardingAppointments');
+        $advertisementApplications = $appointmentsTable
+            ->find()
+            ->select([
+                'id' => 'StaffOnboardingAppointments.id',
+                'staff_id' => 'StaffOnboardingAppointments.staff_id',
+                'candidate_name' => 'StaffOnboardingAppointments.candidate_name',
+                'status' => 'StaffOnboardingAppointments.status',
+                'created_at' => 'StaffOnboardingAppointments.created_at',
+                'sanstha_code' => 'Sansthas.code',
+                'sanstha_name' => 'Sansthas.name',
+                'school_name' => 'PostAdvertisementVacancies.school_name',
+                'udise_code' => 'PostAdvertisementVacancies.school_udise_code',
+                'post_name' => 'PostAdvertisementVacancies.post_name',
+            ])
+            ->innerJoin(
+                ['PostAdvertisementVacancies' => 'post_advertisement_vacancies'],
+                'CAST(StaffOnboardingAppointments.staff_id AS TEXT) = CAST(PostAdvertisementVacancies.id AS TEXT)'
+            )
+            ->innerJoin(
+                ['PostAdvertisement' => 'post_advertisement'],
+                'PostAdvertisement.id = PostAdvertisementVacancies.post_advertisement_id'
+            )
+            ->innerJoin(
+                ['Sansthas' => 'sansthas'],
+                'PostAdvertisement.institution_code = Sansthas.code'
+            )
+            ->where([
+               // 'Sansthas.district_code' => (int)$this->dcode,
+            ])
+            ->all();
+
+        $directApplications = $this->fetchTable('DdoVacantMaster')
+            ->find()
+            ->select([
+                'id' => 'SOA.id',
+                'staff_id' => 'SOA.staff_id',
+                'candidate_name' => 'SOA.candidate_name',
+                'status' => 'SOA.status',
+                'created_at' => 'SOA.created_at',
+                'sanstha_code' => 'Sansthas.code',
+                'sanstha_name' => 'Sansthas.name',
+                'school_name' => 'Schools.school_name',
+                'udise_code' => 'Schools.udise_code',
+                'post_name' => 'DdoVacantMaster.post_name',
+            ])
+            ->innerJoin(
+                ['Schools' => 'schools'],
+                'CAST(Schools.udise_code AS VARCHAR) = DdoVacantMaster.school_udise_code'
+            )
+            ->innerJoin(
+                ['Sansthas' => 'sansthas'],
+                'Schools.sanstha_code = Sansthas.code'
+            )
+            ->innerJoin(
+                ['SOA' => 'staff_onboarding_appointments'],
+                'CAST(SOA.staff_id AS TEXT) = CAST(DdoVacantMaster.id AS TEXT)'
+            )
+     /*       ->where([
+                'Sansthas.district_code' => (int)$this->dcode,
+            ])*/
+            ->all();
+
+        $applicationsById = [];
+        foreach (array_merge($directApplications->toArray(), $advertisementApplications->toArray()) as $application) {
+            $applicationsById[(string)$application->id] = $application;
+        }
+
+        $applications = array_values($applicationsById);
+        usort($applications, static function ($left, $right): int {
+            foreach (['sanstha_name', 'sanstha_code', 'school_name', 'udise_code'] as $field) {
+                $comparison = strcasecmp((string)$left->{$field}, (string)$right->{$field});
+                if ($comparison !== 0) {
+                    return $comparison;
+                }
+            }
+
+            return (int)$right->id <=> (int)$left->id;
+        });
+//sanstha-school-applications
+        $this->set('applications', $applications);
     }
 
     public function advertisementVacancyAjax()
