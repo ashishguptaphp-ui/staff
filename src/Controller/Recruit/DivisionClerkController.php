@@ -943,11 +943,18 @@ class DivisionClerkController extends AppController
      public function advertisementList()
     {
       
-         $districtTable = TableRegistry::getTableLocator()->get('Districts');
+        $districtTable = TableRegistry::getTableLocator()->get('Districts');
         $districts = $districtTable->find()->all();
         $regionTable = TableRegistry::getTableLocator()->get('Regions');
         $regions = $regionTable->find()->all();
         
+        $regiondistricts = $districtTable->find()
+                    ->select(['code'])
+                    ->where(['region_id' => $this->did])
+                    ->all()
+                    ->extract('code')
+                    ->toList();
+
         $this->Authorization->skipAuthorization();
         $this->viewBuilder()->setLayout('recruit/division-clerk');
 
@@ -967,10 +974,8 @@ class DivisionClerkController extends AppController
         $postWorkingTable = $this->fetchTable('PostWorking');
 
         $postAdvertisementTable = $this->fetchTable('PostAdvertisement');
-        $ng2g = $postAdvertisementTable->getAdvertisementHSList();
-
+        $ng2g = $postAdvertisementTable->getAdvertisementHSdistrictList(null, null, null, $regiondistricts);     
         
-       
        
 
         $ddovacantTable = $this->fetchTable('DdoVacantMaster');    
@@ -1004,13 +1009,13 @@ class DivisionClerkController extends AppController
                     ])*/ 
                     ->all();
 
-        $this->set('ddovacant', $ddovacant);               
-        $this->set('ng2g', $ng2g);
-        $this->set('schools', $schools);
-        $this->set('casteCategories', $casteCategoriesDetails); 
-        $this->set('horizontalCategories', $horizontalCategoriesDetails);        
-        $this->set('districts', $districts);
-        $this->set('regions', $regions);
+                $this->set('ddovacant', $ddovacant);               
+                $this->set('ng2g', $ng2g);
+                $this->set('schools', $schools);
+                $this->set('casteCategories', $casteCategoriesDetails); 
+                $this->set('horizontalCategories', $horizontalCategoriesDetails);        
+                $this->set('districts', $districts);
+                $this->set('regions', $regions);
 
 
     }
@@ -1022,7 +1027,7 @@ class DivisionClerkController extends AppController
 
         $districts = $this->fetchTable('Districts')->find()
             ->select(['id', 'code', 'name'])
-            //->where(['region_id' => (int)$this->did])
+            ->where(['region_id' => (int)$this->did])
             ->distinct(['code'])
             ->order([
                     'code' => 'ASC',
@@ -1624,7 +1629,7 @@ class DivisionClerkController extends AppController
             ->select(['id', 'code'])
             ->where([
                 'id' => $districtId,
-                //'region_id' => (int)$this->did,
+                'region_id' => (int)$this->did,
             ])
             ->first();
         if (!$district) {
@@ -1974,6 +1979,18 @@ class DivisionClerkController extends AppController
               
         $postAdvertisementVacanciesTable = $this->fetchTable('PostAdvertisementVacancies');
 
+             // Get all district codes under the logged-in region
+        $regiondistricts = $districtTable->find()
+            ->select(['code'])
+            ->where(['region_id' => $this->did]);
+
+             // Get all Sanstha codes belonging to those districts
+        $districtSansthaCodes = $this->fetchTable('Sansthas')->find()
+            ->select(['code'])
+            ->where([
+                'district_code IN' => $regiondistricts
+            ]);
+
         $ng2g = $postAdvertisementVacanciesTable->find()
             ->select([
                 'id' => 'PostAdvertisementVacancies.id',
@@ -2000,8 +2017,8 @@ class DivisionClerkController extends AppController
             )
             ->where([
                 'PostAdvertisement.status' => 'approved',
-                'SOA.id IS NOT' => null
-                //'PostAdvertisement.institution_code' => $this->username
+                'SOA.id IS NOT' => null,
+                'PostAdvertisement.institution_code IN' => $districtSansthaCodes  
             ])
             ->order([
                 'PostAdvertisement.created_at' => 'DESC',
