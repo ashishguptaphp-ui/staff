@@ -1575,7 +1575,7 @@ class SansthaController extends AppController
         $user = $this->request->getAttribute('identity');
        
         $sanstha_code = $user->Sanstha->code;
-        $sanstha_name = $user->Sanstha->sanstha_name;
+        $sanstha_name = $user->Sanstha->name;
 
         $postAdvertisementTable = TableRegistry::getTableLocator()->get('PostAdvertisement');
 
@@ -1631,8 +1631,9 @@ class SansthaController extends AppController
         $fullName = $this->request->getAttribute('identity')?->get('full_name');
         $mobileNumber = $this->request->getAttribute('identity')?->get('mobile');
         $minority_sanstha = $user->Sanstha->minority_sanstha;
+        $sanstha_minority_name = $user->Sanstha->sanstha_minority_name;
         $sanstha_code = $user->Sanstha->code;
-        $sanstha_name = $user->Sanstha->sanstha_name;
+        $sanstha_name = $user->Sanstha->name;
 
         $schoolsTable = TableRegistry::getTableLocator()->get('Schools');
 
@@ -1718,6 +1719,7 @@ class SansthaController extends AppController
         $this->set('districts', $districts);
         $this->set('regions', $regions);
         $this->set('minority_sanstha', $minority_sanstha);
+        $this->set('sanstha_minority_name', $sanstha_minority_name);
         $this->set('sanstha_name', $sanstha_name);
         $this->set('sanstha_code', $sanstha_code);
         $this->set('staff', $staffData);
@@ -1733,6 +1735,8 @@ class SansthaController extends AppController
     {
         $this->request->allowMethod(['post', 'ajax']);
         $data = $this->request->getData();
+        $identity = $this->request->getAttribute('identity');
+        $isMinoritySanstha = in_array((string)$identity->Sanstha->minority_sanstha, ['2', '3'], true);
         $post_advertisement_id = $data['post_id'];
         $PostAdvertisementTable = $this->fetchTable('PostAdvertisement');
 
@@ -1809,7 +1813,9 @@ if ($courtorderDate) {
     }
 }
 
-          $resolutionDiv = ' <div class="pdf-field">
+          $resolutionDiv = '';
+          if (!$isMinoritySanstha) {
+              $resolutionDiv = ' <div class="pdf-field">
                         <h3 class="section-title">Roster</h3>
                         <div class="row mt-1">
                             <div class="col-md-3 mt-2">
@@ -1843,6 +1849,7 @@ if ($courtorderDate) {
                         </div>                    
                         <hr/>                        
                     </div> ';
+          }
 
         $courtOrderDiv = '';
         if ($ng2g && !empty($ng2g->court_order)) {
@@ -1956,11 +1963,14 @@ if ($courtorderDate) {
          $html = '';   
          $i = 1;
          foreach($vancancyData as $dataVal){
+            $categoryCell = $isMinoritySanstha
+                ? ''
+                : '<td>'.$dataVal['category'].'</td>';
             $html .= ' <tr> <td>'.$i.'</td>
                                 <td>'.$dataVal['school_name'].'</td>
                                 <td>'.$dataVal['school_udise_code'].' </td>                                    
                                 <td>'.$dataVal['post_name'].'</td>
-                                <td>'.$dataVal['category'].'</td>
+                                '.$categoryCell.'
                                 <td>'.$dataVal['vacant_reason'].'</td>
                                 <td>'.$dataVal['grand_text'].'</td>                              
                             </tr>';
@@ -2202,6 +2212,7 @@ if ($courtorderDate) {
         $identity = $this->request->getAttribute('identity');
         $sansthaCode = (string)$identity->Sanstha->code;
         $sansthaName = (string)$identity->Sanstha->name;
+        $isMinoritySanstha = in_array((int)$identity->Sanstha->minority_sanstha, [2, 3], true);
         $userId = (string)$this->user_id;
        
         $schoolLevel = strtolower(trim(
@@ -2215,20 +2226,25 @@ if ($courtorderDate) {
         $sanctions_date = $data['sanctions_date'] ?? null;
         $outward_number = $data['outward_number'] ?? null;
 
-        if (
-            !is_string($sanctions_date) ||
-            !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $sanctions_date) ||
-            !checkdate(
-                (int)substr($sanctions_date, 5, 2),
-                (int)substr($sanctions_date, 8, 2),
-                (int)substr($sanctions_date, 0, 4)
-            ) ||
-            !is_string($outward_number) ||
-            trim($outward_number) === ''
-        ) {
-            return $this->advertisementJsonResponse(['success' => false, 'message' => 'Enter a valid sanctions date and outward number.'], 400);
+        if ($isMinoritySanstha) {
+            $sanctions_date = null;
+            $outward_number = null;
+        } else {
+            if (
+                !is_string($sanctions_date) ||
+                !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $sanctions_date) ||
+                !checkdate(
+                    (int)substr($sanctions_date, 5, 2),
+                    (int)substr($sanctions_date, 8, 2),
+                    (int)substr($sanctions_date, 0, 4)
+                ) ||
+                !is_string($outward_number) ||
+                trim($outward_number) === ''
+            ) {
+                return $this->advertisementJsonResponse(['success' => false, 'message' => 'Enter a valid sanctions date and outward number.'], 400);
+            }
+            $outward_number = trim($outward_number);
         }
-        $outward_number = trim($outward_number);
 
         if ($postAdvertisementId === '') {
             return $this->advertisementJsonResponse(['success' => false, 'message' => 'Advertisement ID is required'], 400);
@@ -2260,10 +2276,12 @@ if ($courtorderDate) {
             $category = $vacancy['category'] ?? null;
             $grandInput = $vacancy['grand'] ?? null;
             $vacantReasonInput = $vacancy['vacant_reason'] ?? null;
+            $categoryIsValid = $isMinoritySanstha
+                ? ($category === '' || $category === null)
+                : (is_string($category) && in_array($category, $categories, true));
             if (
                 !$vacancyId ||
-                !is_string($category) ||
-                !in_array($category, $categories, true) ||
+                !$categoryIsValid ||
                 !is_scalar($grandInput) ||
                 !array_key_exists((string)$grandInput, $grandOptions) ||
                 !is_scalar($vacantReasonInput) ||
@@ -2276,7 +2294,7 @@ if ($courtorderDate) {
             $vacancyIds[$vacancyId] = true;
             $vacancyPayload[] = [
                 'vacancy_id' => (int)$vacancyId,
-                'category' => $category,
+                'category' => $isMinoritySanstha ? '' : $category,
                 'grand' => (int)$grandInput,
                 'grand_text' => $grandOptions[(string)$grandInput],
                 'vacant_reason' => $vacantReasonOptions[(string)$vacantReasonInput],
@@ -2360,10 +2378,12 @@ if ($courtorderDate) {
         }
 
         $expectedUploads = [
-            'advApprovelFile:' => ['document_type' => 'advApprovelFile', 'udise_code' => null],
             'resolutionFile:' => ['document_type' => 'resolutionFile', 'udise_code' => null],
             'CADetailsFile:' => ['document_type' => 'CADetailsFile', 'udise_code' => null],
         ];
+        if (!$isMinoritySanstha) {
+            $expectedUploads['advApprovelFile:'] = ['document_type' => 'advApprovelFile', 'udise_code' => null];
+        }
         if ($courtOrder === 1) {
             $expectedUploads['courtOrderFile:'] = ['document_type' => 'courtOrderFile', 'udise_code' => null];
         }
@@ -2528,7 +2548,7 @@ if ($courtorderDate) {
                     'is_primary' => $schoolLevel === 'primary' ? 1 : 0,
                     'secondary' => $schoolLevel === 'secondary' ? 1 : 0,
                     'higher_secondary' => $schoolLevel === 'higher_secondary' ? 1 : 0,
-                    'approval_letter' => $fileKeys['advApprovelFile:'],
+                    'approval_letter' => $fileKeys['advApprovelFile:'] ?? null,
                     'resolutionfile' => $fileKeys['resolutionFile:'],
                     'cadetails' => $caDetails,
                     'cadetails_file' => $fileKeys['CADetailsFile:'],

@@ -755,12 +755,24 @@ $schoolLevelLabels = [
             <div id="saStep1">
                 <form id="saFormStep1" enctype="multipart/form-data">
                     <input type="hidden" id="sa_basic_data">
+                    <input type="hidden" id="minority_sanstha" name="minority_sanstha" value="<?= h($minority_sanstha) ?>">
+                    <div class="alert alert-light border mb-3">
+                        <div><strong>संस्थेचे नाव:</strong> <?= h($sanstha_name) ?></div>
+                        <div>
+                            <strong>अल्पसंख्याक स्थिती:</strong>
+                            <?php if (in_array((string)$minority_sanstha, ['2', '3'], true)): ?>
+                                अल्पसंख्याक संस्था<?= !empty($sanstha_minority_name) ? ' (' . h($sanstha_minority_name) . ')' : '' ?>
+                            <?php else: ?>
+                               <span class="badge rounded-pill bg-warning text-dark">Non-Minority Sanstha</span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
                     <div style="background: #fff; padding:10px;">       
         
-                   <div class="text-center fw-bold fs-5 mb-2">
+                   <div class="text-center fw-bold fs-5 mb-2 <?= in_array((string)$minority_sanstha, ['2', '3'], true) ? 'd-none' : '' ?>">
                         बिंदू नामावली
                     </div>
-                <table class="table table-bordered text-center" id="categoryTable">
+                <table class="table table-bordered text-center <?= in_array((string)$minority_sanstha, ['2', '3'], true) ? 'd-none' : '' ?>" id="categoryTable">
                     <thead>
                         <tr>
                             <th>प्रवर्ग</th>
@@ -888,7 +900,7 @@ $schoolLevelLabels = [
                                 <th>शाळेचे नाव</th> 
                                 <th>UDISE Code</th> 
                                 <th>पदाचे नाव</th>
-                                <th>प्रवर्ग</th>
+                                <th class="<?= in_array((string)$minority_sanstha, ['2', '3'], true) ? 'd-none' : '' ?>">प्रवर्ग</th>
                                 <th>पद रिक्त <br>होण्याची कारणे</th>
                                 <th>अनुदानाचे प्रकार</th>
                             
@@ -979,8 +991,7 @@ $schoolLevelLabels = [
                     </div>
 
 
-                     <input type="hidden" id="minority_sanstha" name="minority_sanstha" value="<?= h($minority_sanstha) ?>">
-                    <?php //if (!in_array((string)$minority_sanstha, ['2', '3'], true)) { ?>
+                    <?php if (!in_array((string)$minority_sanstha, ['2', '3'], true)) { ?>
                      <div class="pdf-field">
                         <h3 class="section-title">Roster </h3>
                         <div class="row mt-1">
@@ -1018,7 +1029,7 @@ $schoolLevelLabels = [
 
                         <hr/>
                     </div>
-                    <?php //}?>
+                    <?php }?>
 
                      <div class="pdf-field">
     <h3 class="section-title">संस्थेचा ठराव</h3>
@@ -1409,7 +1420,7 @@ $schoolLevelLabels = [
                             <th>शाळेचे नाव</th> 
                             <th>UDISE Code</th> 
                             <th>पदाचे नाव</th>
-                            <th>प्रवर्ग</th>
+                            <th class="<?= in_array((string)$minority_sanstha, ['2', '3'], true) ? 'd-none' : '' ?>">प्रवर्ग</th>
                             <th>पद रिक्त<br>होण्याची कारणे</th>
                             <th>अनुदानाचे प्रकार</th>
                            
@@ -1827,7 +1838,7 @@ $('#approvedOrderPdfModal').on('hidden.bs.modal', function () {
 
                     calculateTotal();
                     const availableCategories = getAvailableVacancyCategories();
-                    if (availableCategories.length === 0) {
+                    if (!isMinoritySanstha && availableCategories.length === 0) {
                         alert('कृपया किमान एका प्रवर्गासाठी रिक्त पदसंख्या नोंदवा (Please enter a vacancy count for at least one category)');
                         return;
                     }
@@ -1845,6 +1856,7 @@ $('#approvedOrderPdfModal').on('hidden.bs.modal', function () {
             });
 
 
+            const isMinoritySanstha = ['2', '3'].includes(String($('#minority_sanstha').val()));
             const saVacancyCategories = [
                 { value: 'SC', label: 'SC' },
                 { value: 'ST', label: 'ST' },
@@ -1906,10 +1918,10 @@ $('#approvedOrderPdfModal').on('hidden.bs.modal', function () {
 
                 $('.vacancy-category').each(function () {
                     const selectedCategory = this.value;
-                    const options = saVacancyCategories
-                        .filter(function (category) {
+                    const availableCategories = saVacancyCategories.filter(function (category) {
                             return vacancyCounts[category.value] > 0;
-                        })
+                        });
+                    const options = availableCategories
                         .map(function (category) {
                             const selectedElsewhere = (selectedCounts[category.value] || 0)
                                 - (selectedCategory === category.value ? 1 : 0);
@@ -1936,6 +1948,17 @@ $('#approvedOrderPdfModal').on('hidden.bs.modal', function () {
                 }).join('');
 
                 $.each(vacancies, function (index, vacancy) {
+                    const categoryCell = isMinoritySanstha ? '' : `
+                        <td>
+                            <select
+                                class="form-select vacancy-category"
+                                data-vacancy-id="${vacancy.id}"
+                                required>
+                                <option value="">प्रवर्ग निवडा </option>
+                                ${categoryOptions}
+                            </select>
+                        </td>
+                    `;
 
                     html += `
                         <tr>
@@ -1943,16 +1966,7 @@ $('#approvedOrderPdfModal').on('hidden.bs.modal', function () {
                             <td>${vacancy.school_name}</td>
                             <td>${vacancy.udise_code}</td>
                             <td>${vacancy.post_name}</td>
-                            <td>
-                                <select
-                                    class="form-select vacancy-category"
-                                    data-vacancy-id="${vacancy.id}"
-                                    required>
-
-                                    <option value="">प्रवर्ग निवडा </option>
-                                    ${categoryOptions}
-                                </select>
-                            </td>
+                            ${categoryCell}
                             <td>
                                 <select data-vacancy-id="${vacancy.id}"
                                  class="form-select vacant-reason" required>
@@ -2029,7 +2043,7 @@ $('#approvedOrderPdfModal').on('hidden.bs.modal', function () {
                                     
                                     <label class="form-check-label">(पद रिक्त झालेल्या वर्षापासून आजपर्यंतच्या सर्व मंजुरीचे दस्तऐवज एकाच PDF फाईलमध्ये एकत्रित करून अपलोड करणे आवश्यक आहे)
                                     <br>
-                            (<span style="color:red">२०१८-१९ (पहिले) आणि २०२३-२४ पासून पुढील सर्व वर्षांसाठीचे सर्वेक्षण</span>)
+                            (<span style="color:red">२०१८-१९ (पहिले) आणि २०२३-२४ पासून पुढील सर्व वर्षांसाठीच्या संच मान्यता</span>)
                               </label>
 
                                 <div>
@@ -2139,30 +2153,31 @@ $('#approvedOrderPdfModal').on('hidden.bs.modal', function () {
              let isValid = true;
 
 
-            $('.vacancy-category').each(function () {
+            $('#saSelectedVacancyList tr').each(function () {
 
-            let vacancyId = $(this).data('vacancy-id');
-            let udiseCode = $(this).data('udise-code');
-            let category = $(this).val();
-            const row = $(this).closest('tr');
+            const row = $(this);
+            const categorySelect = row.find('.vacancy-category');
+            const vacancyId = categorySelect.length
+                ? categorySelect.data('vacancy-id')
+                : row.find('.vacant-reason').data('vacancy-id');
+            const category = isMinoritySanstha ? '' : categorySelect.val();
             const vacantReasonSelect = row.find('.vacant-reason');
             const grandSelect = row.find('.vacant-grand');
             const vacantReason = vacantReasonSelect.val();
             const grand = grandSelect.val();
 
-            const categoryMissing = !category;
+            const categoryMissing = !isMinoritySanstha && !category;
             const reasonMissing = !vacantReason;
             const grandMissing = grand === '';
             isValid = isValid && !categoryMissing && !reasonMissing && !grandMissing;
 
-            $(this).toggleClass('is-invalid', categoryMissing);
+            categorySelect.toggleClass('is-invalid', categoryMissing);
 
             vacantReasonSelect.toggleClass('is-invalid', reasonMissing);
             grandSelect.toggleClass('is-invalid', grandMissing);
 
                 selectedData.push({
                     vacancy_id: vacancyId,
-                    udise_code: udiseCode,
                     category: category,
                     grand: grand,
                     vacant_reason: vacantReason
@@ -2173,7 +2188,9 @@ $('#approvedOrderPdfModal').on('hidden.bs.modal', function () {
 
             if (!isValid) {
 
-                alert('Please select category, grant, and vacancy reason for every vacancy.');
+                alert(isMinoritySanstha
+                    ? 'Please select grant and vacancy reason for every vacancy.'
+                    : 'Please select category, grant, and vacancy reason for every vacancy.');
 
                 return false;
             }
@@ -2203,7 +2220,7 @@ $('#approvedOrderPdfModal').on('hidden.bs.modal', function () {
                 const schoolDetails = {};
                 const descriptors = [];
 
-                if (!sanctionsDate || !outwardNumber) {
+                if (!isMinoritySanstha && (!sanctionsDate || !outwardNumber)) {
                     alert('Enter the sanctions date and outward number.');
                     return;
                 }
@@ -2258,7 +2275,9 @@ $('#approvedOrderPdfModal').on('hidden.bs.modal', function () {
                         throw new Error('Please select a valid period.');
                     }
 
-                    addDescriptor($('#saFormStep2 input[name="advApprovelFile"]')[0], 'advApprovelFile');
+                    if (!isMinoritySanstha) {
+                        addDescriptor($('#saFormStep2 input[name="advApprovelFile"]')[0], 'advApprovelFile');
+                    }
                     addDescriptor($('#saFormStep2 input[name="resolutionFile"]')[0], 'resolutionFile');
                     addDescriptor($('#saFormStep2 input[name="CADetailsFile"]')[0], 'CADetailsFile');
                     if (courtOrder === '1') {

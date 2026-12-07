@@ -150,6 +150,18 @@ class GeneralUtilitiesController extends AppController
         
         $ng2g = $this->fetchTable('PostAdvertisement')
                      ->getAdvertisementDetails($postAdvertisementId);   
+        $sansthaRecord = $this->fetchTable('Sansthas')
+            ->find()
+            ->where(['code' => $ng2g['institution_code']])
+            ->first();
+        $isMinoritySanstha = in_array(
+            (int)($sansthaRecord['minority_sanstha'] ?? 0),
+            [2, 3],
+            true
+        );
+        $minority_status = $isMinoritySanstha
+            ? '<span class="badge rounded-pill bg-success">Minority Sanstha ('.$sansthaRecord['sanstha_minority_name'].')</span>'
+            : '<span class="badge rounded-pill bg-warning text-dark">Non-Minority Sanstha</span>';
         
        $approvalLetterUrl = null;
        if ($ng2g && !empty($ng2g->approval_letter)) {
@@ -199,7 +211,9 @@ if ($courtorderDate) {
     }
 }
 
-        $resolutionDiv = ' <div class="pdf-field">
+        $resolutionDiv = '';
+        if (!$isMinoritySanstha) {
+            $resolutionDiv = ' <div class="pdf-field">
                         <h3 class="section-title">Roster</h3>
                         <div class="row mt-1">
                             <div class="col-md-3 mt-2">
@@ -233,6 +247,7 @@ if ($courtorderDate) {
                         </div>                    
                         <hr/>                        
                     </div> ';
+        }
 
         $courtOrderDiv = '';
         if ($ng2g && !empty($ng2g->court_order)) {
@@ -326,25 +341,20 @@ if ($courtorderDate) {
        }
 
        
-        $sansthaTable = $this->fetchTable('Sansthas');
-        $sansthaRecord = $sansthaTable->find()
-                    ->where(['code' => $ng2g['institution_code']])
-                    ->first();
-
-        $minority_status =  (($sansthaRecord['minority_sanstha'] == 2) || ($sansthaRecord['minority_sanstha'] == 3)) ? '<span class="badge rounded-pill bg-success">Minority Sanstha ('.$sansthaRecord['sanstha_minority_name'].')</span>' : '<span class="badge rounded-pill bg-warning text-dark">Non-Minority Sanstha</span>';        
-       
-        
         $vacancyData = $this->fetchTable('PostAdvertisementVacancies')
                     ->getVacanciesByAdvertisement($postAdvertisementId);
 
          $html = '';   
          $i = 1;
          foreach($vacancyData as $dataVal){
+             $categoryCell = $isMinoritySanstha
+                 ? ''
+                 : '<td> '.$dataVal['category'].'</td>';
             $html .= ' <tr> <td>'.$i.'</td>
                                 <td>'.$dataVal['school_name'].'</td>
                                 <td>'.$dataVal['school_udise_code'].' </td>                                    
                                 <td> '.$dataVal['post_name'].'</td>
-                                <td> '.$dataVal['category'].'</td>
+                                 '.$categoryCell.'
                                 <td> '.$dataVal['pay_scale'].'</td>
                             </tr>';
              $i++;               
@@ -369,7 +379,11 @@ if ($courtorderDate) {
             $cadetailsDiv .= '<div class="col-md-6"><strong>अनुकंपा माहिती: ' . h($ng2g->cadetails==1 ? 'होय' : 'नाही') . '</strong> <br/><a href="' . h($cadetailsfile) . '" target="_blank">View Document</a></div>';
         }
 
-         $htmlVacancyDiv = $this->generateVacancyTable($vacancyData->toArray(), $periodDiv);
+         $htmlVacancyDiv = $this->generateVacancyTable(
+             $vacancyData->toArray(),
+             $periodDiv,
+             $isMinoritySanstha
+         );
 
          $auditTable = $this->fetchTable('PostAdvertisementAuditLogs');
 
@@ -620,8 +634,13 @@ private function generateSansthaRecordHtml(
 }
 
 
-private function generateVacancyTable(array $vacancyData, string $periodDiv): string
+private function generateVacancyTable(
+    array $vacancyData,
+    string $periodDiv,
+    bool $isMinoritySanstha = false
+): string
 {
+    $categoryHeader = $isMinoritySanstha ? '' : '<th>श्रेणी</th>';
     $html = '
         <div style="background: #fff; padding: 10px;">
             <table id="staffTable" class="table table-bordered table-striped table-hover align-middle">
@@ -631,7 +650,7 @@ private function generateVacancyTable(array $vacancyData, string $periodDiv): st
                         <th>शाळेचे नाव</th>
                         <th>UDISE Code</th>
                         <th>पदाचे नाव</th>
-                        <th>श्रेणी</th>
+                        ' . $categoryHeader . '
                         <th>वेतनश्रेणी</th>
                         <th>अनुदानाचे प्रकार</th>
                         <th>रिक्त पदांची माहिती</th>
@@ -650,6 +669,7 @@ private function generateVacancyTable(array $vacancyData, string $periodDiv): st
         $payScale   = h($dataVal['pay_scale'] ?? '');
         $grandText  = h($dataVal['grand_text'] ?? '');
         $vacantReason = h($dataVal['vacant_reason'] ?? '');
+        $categoryCell = $isMinoritySanstha ? '' : '<td>' . $category . '</td>';
 
         $html .= '
             <tr>
@@ -657,7 +677,7 @@ private function generateVacancyTable(array $vacancyData, string $periodDiv): st
                 <td>' . $schoolName . '</td>
                 <td>' . $udiseCode . '</td>
                 <td>' . $postName . '</td>
-                <td>' . $category . '</td>
+                ' . $categoryCell . '
                 <td>' . $payScale . '</td>
                 <td>' . $grandText . '</td>
                 <td>' . $vacantReason . '</td>
