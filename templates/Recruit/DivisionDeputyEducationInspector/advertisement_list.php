@@ -735,7 +735,38 @@
 <!-- Bootstrap + Bootstrap Icons -->
 <div style="background: #fff; padding:10px;height: 560px !important;overflow-y: auto;">      
     
-        
+         <?php
+        $hasOverdueUnapprovedAdvertisement = false;
+        $fifteenDaysAgo = time() - (15 * 24 * 60 * 60);
+        foreach ($ng2g as $advertisement) {
+            $createdAt = $advertisement->created_at ?? null;
+            if ($createdAt instanceof \DateTimeInterface) {
+                $submittedAt = $createdAt->getTimestamp();
+            } elseif (is_numeric($createdAt)) {
+                $submittedAt = (int)$createdAt;
+            } elseif (is_string($createdAt)) {
+                $submittedAt = strtotime($createdAt);
+            } else {
+                $submittedAt = false;
+            }
+
+            if (
+                strtolower(trim((string)$advertisement->status)) == 'pending'
+                && $submittedAt !== false
+                && $submittedAt <= $fifteenDaysAgo
+            ) {
+                $hasOverdueUnapprovedAdvertisement = true;
+                break;
+            }
+        }
+        ?>
+
+        <?php //if ($hasOverdueUnapprovedAdvertisement): ?>
+            <div class="alert alert-warning" role="alert">
+               <?= h('संस्थेने शिक्षणाधिकारी / शिक्षण उपसंचालक यांचेकडे जाहिरात परवानगी प्रस्ताव सादर केल्यानंतर त्याबाबतची मान्य / अमान्य बाबतचा निर्णय सादर केलेल्या तारखेपासून १५ दिवसांत देणे बंधनकारक राहील अन्यथा तदनंतर शिक्षणाधिकारी / शिक्षण उपसंचालक यांची परवानगी आहे असे गृहीत धरून संस्था पुढील कार्यवाही करेल. संस्थेकडून पदभरतीमध्ये चुकीची कार्यपद्धती अवलंबल्यास त्यास संस्था व शिक्षणाधिकारी / शिक्षण उपसंचालक जबाबदार राहतील.') ?>
+            
+            </div>
+        <?php //endif; ?>
 
         <table id="staffTable" class="table table-bordered table-striped table-hover align-middle">
             <thead class="table-light">
@@ -747,7 +778,12 @@
                 <th>कृती</th>
             </tr>
             </thead>
-            <tbody>                        
+            <tbody>   
+                 <?php if (count($ng2g) === 0): ?>
+                    <tr>
+                        <td colspan="5" class="text-center text-muted">No records found.</td>
+                    </tr>
+                <?php else: ?>                      
                 <?php 
                 $idx =1;
                foreach ($ng2g as $request): 
@@ -776,6 +812,7 @@
                     </td>
                 </tr>
                 <?php $idx++; endforeach; ?>
+                <?php endif; ?>
             </tbody>
         </table>
        

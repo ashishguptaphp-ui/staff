@@ -910,6 +910,86 @@ class DistrictClerkController extends AppController
 
     }
 
+    public function availableVacantPosts()
+    {
+        $this->Authorization->skipAuthorization();
+        $this->viewBuilder()->setLayout('recruit-district-clerk');
+
+        $usedPostIds = $this->fetchTable('PostAdvertisementVacancies')
+            ->find()
+            ->select(['post_id'])
+            ->where(['post_id IS NOT' => null]);
+
+        $vacancies = $this->fetchTable('DdoVacantMaster')
+            ->find()
+            ->select([
+                'DdoVacantMaster.id',
+                'DdoVacantMaster.post_id',
+                'DdoVacantMaster.post_name',
+                'school_name' => 'Schools.school_name',
+                'udise_code' => 'Schools.udise_code',
+            ])
+            ->innerJoin(
+                ['Schools' => 'schools'],
+                'CAST(Schools.udise_code AS VARCHAR) = DdoVacantMaster.school_udise_code'
+            )
+            ->innerJoin(
+                ['Sansthas' => 'sansthas'],
+                'Schools.sanstha_code = Sansthas.code'
+            )
+            ->where([
+                'DdoVacantMaster.id NOT IN' => $usedPostIds,
+                //'Sansthas.district_code' => (int)$this->dcode,
+            ])
+            ->order([
+                'Schools.school_name' => 'ASC',
+                'DdoVacantMaster.post_name' => 'ASC',
+            ])
+            ->all();
+
+        $this->set('vacancies', $vacancies);
+    }
+
+    public function notAvailableVacantPosts()
+    {
+        $this->Authorization->skipAuthorization();
+        $this->viewBuilder()->setLayout('recruit-district-clerk');
+
+        $mappedPostIds = $this->fetchTable('PostAdvertisementVacancies')
+            ->find()
+            ->select(['post_id'])
+            ->where(['post_id IS NOT' => null]);
+
+        $vacancies = $this->fetchTable('DdoVacantMaster')
+            ->find()
+            ->select([
+                'DdoVacantMaster.id',
+                'DdoVacantMaster.post_id',
+                'DdoVacantMaster.post_name',
+                'school_name' => 'Schools.school_name',
+                'udise_code' => 'Schools.udise_code',
+            ])
+            ->innerJoin(
+                ['Schools' => 'schools'],
+                'CAST(Schools.udise_code AS VARCHAR) = DdoVacantMaster.school_udise_code'
+            )
+            ->innerJoin(
+                ['Sansthas' => 'sansthas'],
+                'Schools.sanstha_code = Sansthas.code'
+            )
+            ->where([
+                'DdoVacantMaster.id IN' => $mappedPostIds,
+                'Sansthas.district_code' => (int)$this->dcode,
+            ])
+            ->order([
+                'Schools.school_name' => 'ASC',
+                'DdoVacantMaster.post_name' => 'ASC',
+            ])
+            ->all();
+
+        $this->set('vacancies', $vacancies);
+    }
+
     public function advertisementVacancyAjax()
     {
         $this->request->allowMethod(['post', 'ajax']);

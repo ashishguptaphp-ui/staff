@@ -83,197 +83,18 @@ class DivisionDeputyEducationInspectorController extends AppController
         $this->Authorization->skipAuthorization();
         $this->viewBuilder()->setLayout('recruit/division-deputy-education-inspector');
 
-       /* $schoolsTable = TableRegistry::getTableLocator()->get('Schools');
-
-       // $schools = $schoolsTable->find()->all();
        
-        $totalSchools = $schoolsTable
-                            ->find()
-                            ->join([
-                                'Clusters' => [
-                                    'table' => 'clusters',
-                                    'type' => 'INNER',
-                                    'conditions' => 'Clusters.code = Schools.cluster_code'
-                                ],
-                                'Blocks' => [
-                                    'table' => 'blocks',
-                                    'type' => 'INNER',
-                                    'conditions' => 'Blocks.code = Clusters.block_code::int'
-                                ],
-                                'Districts' => [
-                                    'table' => 'districts',
-                                    'type' => 'INNER',
-                                    'conditions' => 'Districts.code = Blocks.district_code::int'
-                                ]
-                            ])
-                            ->where([
-                                'Districts.region_id' => (int) $this->did
-                            ])
-                            ->count();
-        // Schools with school_close = 'NO'
-        $openSchools = $schoolsTable->find()
-                            ->join([
-                                'Clusters' => [
-                                    'table' => 'clusters',
-                                    'type' => 'INNER',
-                                    'conditions' => 'Clusters.code = Schools.cluster_code'
-                                ],
-                                'Blocks' => [
-                                    'table' => 'blocks',
-                                    'type' => 'INNER',
-                                    'conditions' => 'Blocks.code = Clusters.block_code::int'
-                                ],
-                                'Districts' => [
-                                    'table' => 'districts',
-                                    'type' => 'INNER',
-                                    'conditions' => 'Districts.code = Blocks.district_code::int'
-                                ]
-                            ])
-                            ->where([
-                                'Districts.region_id' => (int) $this->did,
-                                'school_close' => 'NO'
-                            ])
-                            ->count();
-       
-        $closeSchools = $totalSchools - $openSchools;
+       $postAdvertisementTable = $this->fetchTable('PostAdvertisement');
 
-        $staffTransfersTable = TableRegistry::getTableLocator()->get('StaffTransfers');
-        $ng2gCount = $staffTransfersTable->find() 
-                            ->join([
-                                'Schools' => [
-                                    'table' => 'schools',
-                                    'type' => 'INNER',
-                                    'conditions' => 'StaffTransfers.udise_number = Schools.udise_code'
-                                ],
-                                'Clusters' => [
-                                    'table' => 'clusters',
-                                    'type' => 'INNER',
-                                    'conditions' => 'Clusters.code = Schools.cluster_code'
-                                ],
-                                'Blocks' => [
-                                    'table' => 'blocks',
-                                    'type' => 'INNER',
-                                    'conditions' => 'Blocks.code = Clusters.block_code::int'
-                                ],
-                                'Districts' => [
-                                    'table' => 'districts',
-                                    'type' => 'INNER',
-                                    'conditions' => 'Districts.code = Blocks.district_code::int'
-                                ]
-                            ])
-                            ->where([
-                                'Districts.region_id' => (int) $this->did,
-                                'status IN' => $this->statuses
-                            ])
-                            ->count();
+       $districtTable = $this->fetchTable('Districts');
 
-        $staffsTable = TableRegistry::getTableLocator()->get('Staffs');
-
-        $query = $staffsTable->find()
-            ->select([
-                'current_post_aid_type',
-                'emp_type',
-                'count' => $staffsTable->find()->func()->count('*')
-            ])
-            ->join([
-                'Schools' => [
-                    'table' => 'schools',
-                    'type' => 'INNER',
-                    'conditions' => 'Staffs.udise_code = Schools.udise_code'
-                ],
-                'Clusters' => [
-                    'table' => 'clusters',
-                    'type' => 'INNER',
-                    'conditions' => 'Clusters.code = Schools.cluster_code'
-                ],
-                'Blocks' => [
-                    'table' => 'blocks',
-                    'type' => 'INNER',
-                    'conditions' => 'Blocks.code = Clusters.block_code::int'
-                ],
-                'Districts' => [
-                    'table' => 'districts',
-                    'type' => 'INNER',
-                    'conditions' => 'Districts.code = Blocks.district_code::int'
-                ]
-            ])
+        // Get all district codes under the logged-in region
+        $regiondistricts = $districtTable->find()
+            ->select(['code'])
             ->where([
-                'Districts.region_id' => (int) $this->did
-            ])
-            ->group(['current_post_aid_type', 'emp_type']);
+                'region_id' => $this->did
+            ]);
 
-        $result = [];
-
-        foreach ($query as $row) {
-            $adType = 'self';
-            if('100%_AIDED' == $row->current_post_aid_type){
-                $adType = 'full';
-            }else if('PARTIALLY AIDED' == $row->current_post_aid_type){
-                $adType = 'part';
-            }
-            $result[$adType][$row->emp_type] = $row->count;
-        }
-
-
-        
-        //pending','in_progress','completed
-        //$updateStatus = array('p' => array('t'=>0,'n'=>0,'s'=>0),'i' => array('t'=>0,'n'=>0,'s'=>0),'c' => array('t'=>0,'n'=>0,'s'=>0));
-
-        $onboard = $staffsTable->find()
-            ->select([                
-                'staff_update_status','emp_type',
-                'count' => $staffsTable->find()->func()->count('*')
-            ])
-           // ->where(['udise_code' => $this->username])            
-            ->group(['staff_update_status','emp_type']);
-
-            
-
-        
-        foreach ($onboard as $row) {
-            $updateStatus[$row->staff_update_status][$row->emp_type] =  $row->count;           
-        }
-        $districtsTable = TableRegistry::getTableLocator()->get('Districts');
-        $districts = $districtsTable->find()->where([
-                            'region_id' => (int) $this->did
-                        ])
-                        ->count();
-
-        $blocksTable = TableRegistry::getTableLocator()->get('Blocks');
-
-        $blocks = $blocksTable->find()->join([                
-                'Districts' => [
-                    'table' => 'districts',
-                    'type' => 'INNER',
-                    'conditions' => 'Districts.code = Blocks.district_code::int'
-                ]
-            ])
-            ->where([
-                'Districts.region_id' => (int) $this->did
-            ])->count();
-
-        $clustersTable = TableRegistry::getTableLocator()->get('Clusters');
-        $clusters = $clustersTable->find()->join([
-              
-                'Blocks' => [
-                    'table' => 'blocks',
-                    'type' => 'INNER',
-                    'conditions' => 'Blocks.code = Clusters.block_code::int'
-                ],
-                'Districts' => [
-                    'table' => 'districts',
-                    'type' => 'INNER',
-                    'conditions' => 'Districts.code = Blocks.district_code::int'
-                ]
-            ])
-            ->where([
-                'Districts.region_id' => (int) $this->did
-            ])->count();
-        
-       // pending
-       //  $sanchPostSanctionWorkingTable = TableRegistry::getTableLocator()->get('SanchPostSanctionWorking');
-*/
- $postAdvertisementTable = $this->fetchTable('PostAdvertisement');
         $advertisementStatusCounts = [
             'total' => 0,
             'pending' => 0,
@@ -291,9 +112,9 @@ class DivisionDeputyEducationInspectorController extends AppController
                 ['Sansthas' => 'sansthas'],
                 'Sansthas.code = PostAdvertisement.institution_code'
             )
-            ->where([
-                //'Sansthas.district_code' => (int)$this->dcode
-            ])
+          ->where([
+            'Sansthas.district_code IN' => $regiondistricts
+           ])
             ->group(['PostAdvertisement.status'])
             ->all();
 
@@ -935,6 +756,13 @@ class DivisionDeputyEducationInspectorController extends AppController
         $regionTable = TableRegistry::getTableLocator()->get('Regions');
         $regions = $regionTable->find()->all();
         
+        $regiondistricts = $districtTable->find()
+                            ->select(['code'])
+                            ->where(['region_id' => $this->did])
+                            ->all()
+                            ->extract('code')
+                            ->toList();
+
         $this->Authorization->skipAuthorization();
         $this->viewBuilder()->setLayout('recruit/division-deputy-education-inspector');
 
@@ -954,12 +782,8 @@ class DivisionDeputyEducationInspectorController extends AppController
         $postWorkingTable = $this->fetchTable('PostWorking');
 
         $postAdvertisementTable = $this->fetchTable('PostAdvertisement');
-        $ng2g = $postAdvertisementTable->getAdvertisementList();
-
-        
+        $ng2g = $postAdvertisementTable->getAdvertisementHSdistrictList(null, null, null, $regiondistricts);     
        
-       
-
         $ddovacantTable = $this->fetchTable('DdoVacantMaster');    
         $PostAdvertisementVacanciesTable = $this->fetchTable('PostAdvertisementVacancies');
         $usedPostIds = $PostAdvertisementVacanciesTable->find()
@@ -1197,6 +1021,18 @@ class DivisionDeputyEducationInspectorController extends AppController
               
         $postAdvertisementVacanciesTable = $this->fetchTable('PostAdvertisementVacancies');
 
+          // Get all district codes under the logged-in region
+        $regiondistricts = $districtTable->find()
+            ->select(['code'])
+            ->where(['region_id' => $this->did]);
+
+        // Get all Sanstha codes belonging to those districts
+        $districtSansthaCodes = $this->fetchTable('Sansthas')->find()
+            ->select(['code'])
+            ->where([
+                'district_code IN' => $regiondistricts
+            ]);
+
         $ng2g = $postAdvertisementVacanciesTable->find()
             ->select([
                 'id' => 'PostAdvertisementVacancies.id',
@@ -1223,8 +1059,8 @@ class DivisionDeputyEducationInspectorController extends AppController
             )
             ->where([
                 'PostAdvertisement.status' => 'approved',
-                'SOA.id IS NOT' => null
-                //'PostAdvertisement.institution_code' => $this->username
+                'SOA.id IS NOT' => null,
+                 'PostAdvertisement.institution_code IN' => $districtSansthaCodes 
             ])
             ->order([
                 'PostAdvertisement.created_at' => 'DESC',

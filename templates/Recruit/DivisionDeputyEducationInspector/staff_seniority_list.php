@@ -695,6 +695,10 @@
     display: none !important;
 }
 
+#approvedOrderPdfModal {
+    position: fixed;
+    z-index: 10030 !important;
+}
 </style>
 
 
@@ -720,7 +724,12 @@
                 <th>Action</th>
             </tr>
             </thead>
-            <tbody>                        
+            <tbody>     
+                 <?php if (count($ng2g) === 0): ?>
+                    <tr>
+                        <td colspan="5" class="text-center text-muted">No records found.</td>
+                    </tr>
+                <?php else: ?>                      
                 <?php 
                 $idx =1;
                 //dd($staffs);
@@ -762,9 +771,13 @@
                                 <i class='fa-solid fa-address-card'></i>  अर्ज पहा
                             </a><br/>";
 
-                              echo "<a href='" . h($approvedLogUrl ?? '#') . "' style='text-decoration:none;' target='_blank'" . ($approvedLogUrl ? '' : " onclick=\"return false;\"") . ">
-                                <i class='fa-solid fa-reorder'></i>  आदेश
-                            </a><br/>";
+                         
+                        if($approvedLogUrl!=null){
+                            echo "<a href='" . h($approvedLogUrl) . "' style='text-decoration:none;' class='approved-order-pdf' data-pdf-title='आदेश'>
+                                    <i class='fa-solid fa-reorder'></i>  आदेश
+                                </a><br/>";  
+
+                        }
 
                              echo "<a href='#' style='text-decoration:none;' class='startApplicationHistory-open-view' data-staffObject='". json_encode($post, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)."' data-mode='1'  data-id='".$post->id."'>
                                 <i class='fa-solid fa-comments'></i>  टिप्पणी
@@ -786,6 +799,7 @@
                     </td>
                 </tr>
                 <?php endforeach; ?>
+                <?php endif; ?>
             </tbody>
         </table>
        
@@ -905,6 +919,22 @@
 
 
 <?php echo $this->element('recruit/divisionclerk/comment') ?>
+
+
+<div class="modal fade" id="approvedOrderPdfModal" tabindex="-1" aria-labelledby="approvedOrderPdfModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered" style="max-width: 92vw;">
+        <div class="modal-content" style="height: 90vh;">
+            <div class="modal-header">
+                <h5 class="modal-title" id="approvedOrderPdfModalLabel">आदेश</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0">
+                <iframe id="approvedOrderPdfFrame" title="आदेश PDF" src="about:blank" style="width: 100%; height: 100%; border: 0;"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
 
 <script>
 $(document).ready(function(){
