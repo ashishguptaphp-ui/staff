@@ -683,6 +683,7 @@ class SansthaController extends AppController
 
                     unset($post);
 
+                    Log::info('School Post Strength for ' . $selectedSchool->udise_code . ': ' . json_encode($postStrength));
                     // echo "<pre>";
                     // print_r($postStrength);
                     // exit;

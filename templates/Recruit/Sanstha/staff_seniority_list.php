@@ -633,7 +633,7 @@
                                         </button> ";                       
                                 }else{
                                  echo "<button class='btn btn-primary badge bg-purple text-light action-ud startApplication-open-onboarding' data-mode='2' app-step='1'  data-staffObject='". json_encode($post, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ."' data-id=''>
-                                                                        रुजू प्रक्रिया
+                                                                        अर्ज पाहा
                                                                     </button>";  
                                 }                                      
                                                                
