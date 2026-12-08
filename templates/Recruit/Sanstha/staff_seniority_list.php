@@ -2172,35 +2172,54 @@ function loadonBoardingDetails(caseId, staffObject) {
 
         }
 
-        $('#saFormStep1').submit(function(e) {
-            e.preventDefault();  
-            var formData = new FormData(this);
-            console.log(Object.fromEntries(formData));
+        var staffOnboardingSubmitInProgress = false;
+        $('#saFormStep1').on('submit', function(e) {
+            e.preventDefault();
+            if (staffOnboardingSubmitInProgress) {
+                return;
+            }
+
+            staffOnboardingSubmitInProgress = true;
+            var $submitButton = $(this).find(':submit');
+            var originalButtonHtml = $submitButton.html();
+            var restoreSubmitButton = function() {
+                staffOnboardingSubmitInProgress = false;
+                $submitButton
+                    .prop('disabled', false)
+                    .removeAttr('aria-busy')
+                    .html(originalButtonHtml);
+            };
+
+            $submitButton
+                .prop('disabled', true)
+                .attr('aria-busy', 'true')
+                .html('<span class="spinner-border spinner-border-sm me-1" role="status"></span> अर्ज सबमिट होत आहे...');
 
             $.ajax({
                 url: '<?= $this->Url->build(['prefix' => 'Recruit',"controller" => "Sanstha", "action" => "saveStaffOnboarding"]); ?>',
                 type: 'POST',
-                data: formData,
+                dataType: 'json',
+                data: new FormData(this),
                 processData: false,
                 contentType: false,
                 headers: {
-                    'X-CSRF-Token': $('meta[name="csrfToken"]').attr('content') 
+                    'X-CSRF-Token': $('meta[name="csrfToken"]').attr('content')
                 },
                 success: function(response) {
-                  
-                    if(response.success){
+                    if (response && response.success) {
                         location.reload();
+                        return;
                     }
-                    // Handle success
-                },
-                error: function(xhr, status, error) {
-                    // Handle error
 
+                    restoreSubmitButton();
+                    alert((response && response.message) || 'अर्ज सबमिट करता आला नाही. कृपया पुन्हा प्रयत्न करा.');
+                },
+                error: function(xhr) {
+                    restoreSubmitButton();
+                    var response = xhr.responseJSON || {};
+                    alert(response.message || 'अर्ज सबमिट करता आला नाही. कृपया पुन्हा प्रयत्न करा.');
                 }
             });
-
-
-            
         });
         $('#saFormStep2').submit(function(e) {
             e.preventDefault();  

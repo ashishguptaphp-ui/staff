@@ -2936,6 +2936,15 @@ public function saveStaffOnboarding()
             ], 400);
         }
 
+        $staffId = filter_var($data['staffId'] ?? null, FILTER_VALIDATE_INT);
+        if ($staffId === false || $staffId < 1) {
+            return $this->advertisementJsonResponse([
+                'success' => false,
+                'message' => 'A valid vacant post is required.',
+            ], 400);
+        }
+        $data['staffId'] = $staffId;
+
         // Skip caste certificate and validity for General category
         if ((string)($data['originalCategory'] ?? '') === '1') {
             unset(
@@ -2945,6 +2954,24 @@ public function saveStaffOnboarding()
         }
 
         $appointmentsTable = $this->fetchTable('StaffOnboardingAppointments');
+        $existingAppointment = $appointmentsTable->find()
+            ->select(['id', 'staff_id'])
+            ->where(['staff_id' => $staffId])
+            ->order(['id' => 'DESC'])
+            ->first();
+
+        if ($existingAppointment !== null) {
+            return $this->advertisementJsonResponse([
+                'success' => true,
+                'status' => true,
+                'message' => 'Staff onboarding was already submitted.',
+                'data' => [
+                    'id' => $existingAppointment->id,
+                    'staff_id' => $existingAppointment->staff_id,
+                ],
+            ]);
+        }
+
         $connection = $appointmentsTable->getConnection();
         $wasAutoQuotingEnabled = $connection->getDriver()->isAutoQuotingEnabled();
         $connection->getDriver()->enableAutoQuoting();
