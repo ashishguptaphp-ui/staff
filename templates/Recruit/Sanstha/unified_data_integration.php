@@ -211,15 +211,23 @@
     .data-sync-btn:active {
         transform: scale(0.98);
     }
+
+    .data-sync-btn.hsc-api-btn {
+        background: linear-gradient(135deg, #0f9b8e, #087f5b);
+    }
+
+    .data-sync-btn.hsc-api-btn:hover {
+        background: linear-gradient(135deg, #087f5b, #055943);
+    }
 </style>
 
 <div class="school-card" style="margin-bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
 
     <div style="display: flex; gap: 8px;">
-        <button type="button" class="data-sync-btn sync-nonteaching-working-post" data-prefix="P">
+        <!--button type="button" class="data-sync-btn sync-nonteaching-working-post" data-prefix="P">
             <i class="fa-solid fa-arrows-rotate"></i>
             <span>Sync All Non-Teaching Working Posts (P)</span>
-        </button>
+        </button-->
         <button type="button" class="data-sync-btn sync-nonteaching-working-post" data-prefix="S">
             <i class="fa-solid fa-arrows-rotate"></i>
             <span>Sync All Non-Teaching Working Posts (S)</span>
@@ -253,21 +261,35 @@
                     <td><?= h($s->udise_code) ?></td>
                     <td><?= h($s->school_name) ?></td>
                     <td class="text-center">
-                        <button type="button" class="data-sync-btn"
+                        <!--button type="button" class="data-sync-btn"
                                 data-udise="<?= h($s->udise_code) ?>"
                                 data-mode="sanction"
                                 data-id="sanction_<?= h($s->udise_code) ?>"
                                 onclick="startSync(this)">
                             <i class="fa-solid fa-arrows-rotate"></i>
                             <span>SyncNow</span>
-                        </button>
+                        </button-->
                         <button type="button" class="data-sync-btn sync-sanctioned-posts mt-3"
                                 data-school-code="<?= h($s->udise_code) ?>"
-                                data-ac-year="2024-25">
+                                data-ac-year="2024-25"
+                                data-prefix="S">
                             <i class="fa-solid fa-arrows-rotate"></i>
-                            <span>Sync Sanctioned Posts (2024-25)</span>
+                            <span>Sync Sanctioned Posts (2024-25)(S)</span>
                         </button>
                         <span class="sync-sanctioned-post-message d-block mt-1" role="status" aria-live="polite"></span>
+                        <?php if ((int)($s->highest_class ?? 0) === 12): ?>
+                            <button type="button" class="data-sync-btn hsc-api-btn fetch-hsc-sanctioned-posts mt-3"
+                                    data-school-code="<?= h($s->udise_code) ?>"
+                                    data-ac-year="2025-26">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <span>Sync Sanctioned Posts (2025-26)(HS)</span>
+                            </button>
+                            <span class="fetch-hsc-sanctioned-post-message d-block mt-1" role="status" aria-live="polite"></span>
+                            <details class="fetch-hsc-sanctioned-post-response d-none mt-1 text-start">
+                                <summary>View API response</summary>
+                                <pre class="small text-wrap mb-0"></pre>
+                            </details>
+                        <?php endif; ?>
                     </td>
                 </tr>
             <?php endforeach; ?>
@@ -350,7 +372,56 @@
               },
               error: function(xhr) {
                 const response = xhr.responseJSON || {};
+                console.error('Error syncing sanctioned posts:', response);
                 message.text(response.message || 'Unable to synchronize sanctioned posts.')
+                  .addClass('text-danger');
+              },
+              complete: function() {
+                button.disabled = false;
+                button.innerHTML = originalContent;
+              }
+            });
+          });
+
+          $('.fetch-hsc-sanctioned-posts').on('click', function() {
+            const button = this;
+            const originalContent = button.innerHTML;
+            const cell = $(button).closest('td');
+            const message = cell.find('.fetch-hsc-sanctioned-post-message');
+            const responseDetails = cell.find('.fetch-hsc-sanctioned-post-response');
+
+            button.disabled = true;
+            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Loading...';
+            message.text('').removeClass('text-danger text-success');
+            responseDetails.addClass('d-none').find('pre').text('');
+
+            $.ajax({
+              url: '<?= $this->Url->build([
+                "prefix" => "Recruit",
+                "controller" => "SanchApi",
+                "action" => "syncSanctionedPosts11To12"
+              ]); ?>',
+              type: 'POST',
+              contentType: 'application/json',
+              dataType: 'json',
+              headers: {
+                'X-CSRF-Token': $('meta[name="csrfToken"]').attr('content')
+              },
+              data: JSON.stringify({
+                school_code: button.getAttribute('data-school-code'),
+                ac_year: button.getAttribute('data-ac-year')
+              }),
+              success: function(response) {
+                message.text(response.message || 'Sanctioned-post response received.')
+                  .addClass('text-success');
+                responseDetails.find('pre').text(
+                  JSON.stringify(response.api_response || {}, null, 2)
+                );
+                responseDetails.removeClass('d-none');
+              },
+              error: function(xhr) {
+                const response = xhr.responseJSON || {};
+                message.text(response.message || 'Unable to fetch higher-secondary sanctioned posts.')
                   .addClass('text-danger');
               },
               complete: function() {

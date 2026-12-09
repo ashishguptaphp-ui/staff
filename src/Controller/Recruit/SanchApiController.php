@@ -18,7 +18,162 @@ class SanchApiController extends AppController
         parent::beforeFilter($event);
         $this->FormProtection->setConfig('unlockedActions', [
             'syncNonteachingSanctionedPosts',
-            'fetchNonteachingSanctionedPosts'
+            'fetchNonteachingSanctionedPosts',
+            'syncSanctionedPosts11To12'
+        ]);
+    }
+
+    public function syncSanctionedPosts11To12(): Response
+    {
+        $this->Authorization->skipAuthorization();
+        $this->request->allowMethod(['post']);
+
+        $identity = $this->request->getAttribute('identity');
+        if (!$identity) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'Authentication is required.'
+            ], 401);
+        }
+
+        $userData = $identity->getOriginalData();
+        if (($userData->role ?? null) !== 'sanstha') {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'Access denied. Sanstha user required.'
+            ], 403);
+        }
+
+        $sansthaCode = trim((string)($identity->Sanstha->code ?? ''));
+        if ($sansthaCode === '') {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'Sanstha code is not available for this user.'
+            ], 400);
+        }
+
+        $schoolCodeInput = $this->request->getData('school_code');//'27251700111';
+        $schoolCode = is_scalar($schoolCodeInput)
+            ? trim((string)$schoolCodeInput)
+            : '';
+        if ($schoolCode === '' || !ctype_digit($schoolCode)) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'A valid school code is required.'
+            ], 400);
+        }
+
+        $academicYearInput = $this->request->getData('ac_year');
+        $academicYear = is_scalar($academicYearInput)
+            ? trim((string)$academicYearInput)
+            : '';
+        if (!preg_match('/^\d{4}-\d{2}$/D', $academicYear)) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'A valid academic year is required, for example 2025-26.'
+            ], 400);
+        }
+
+        $school = $this->fetchTable('Schools')->find()
+            ->select(['udise_code', 'school_name'])
+            ->where([
+                'udise_code' => $schoolCode,
+                'sanstha_code' => $sansthaCode
+            ])
+            ->first();
+
+        if (!$school) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'The selected school does not belong to this Sanstha.'
+            ], 404);
+        }
+
+        $config = Configure::read('SanchSanctionedPostsApi');
+        $apiKey = $config['api_key'] ?? null;
+        $apiUrl = $config['url'] ?? null;
+        if (!is_string($apiKey) || trim($apiKey) === '' || !is_string($apiUrl) || trim($apiUrl) === '') {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'The Sanch sanctioned-post API is not configured on the server.'
+            ], 500);
+        }
+
+        $http = new Client([
+            'timeout' => (int)($config['timeout'] ?? 60),
+            'connect_timeout' => 10
+        ]);
+
+        try {
+            $apiResponse = $http->post(
+                $apiUrl,
+                json_encode([
+                    'school_code' => (string)$school->udise_code,
+                    'ac_year' => $academicYear
+                ], JSON_THROW_ON_ERROR),
+                [
+                    'headers' => [
+                        'Content-Type' => 'application/json',
+                        'Accept' => 'application/json',
+                        'X-API-Key' => trim($apiKey)
+                    ]
+                ]
+            );
+        } catch (\Cake\Http\Client\Exception\NetworkException $exception) {
+            $this->log('Unable to connect to the Sanch 11-12 sanctioned-post API.', 'error');
+
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'Unable to connect to the Sanch API. Please try again later.'
+            ], 502);
+        }
+
+        if (!$apiResponse->isOk()) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'The Sanch API returned HTTP ' . $apiResponse->getStatusCode() . '.'
+            ], 502);
+        }
+
+        $apiData = $apiResponse->getJson();
+        if (!is_array($apiData)) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'The Sanch API returned an invalid JSON response.'
+            ], 502);
+        }
+
+        try {
+            $sanctionedPosts = $this->normalizeSanctionedPost1112Response($apiData);
+        } catch (\UnexpectedValueException $exception) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => $exception->getMessage()
+            ], 502);
+        }
+
+        $prefix = 'HS';
+        $this->replaceSanctionedPostRows(
+            (string)$school->udise_code,
+            (string)$school->school_name,
+            $academicYear,
+            $prefix,
+            $sanctionedPosts
+        );
+
+        return $this->jsonResponse([
+            'success' => true,
+            'message' => 'Higher-secondary sanctioned posts synchronized successfully.',
+            'school' => [
+                'code' => (string)$school->udise_code,
+                'name' => (string)$school->school_name
+            ],
+            'ac_year' => $academicYear,
+            'data' => [
+                'prefix' => $prefix,
+                'post_count' => count($sanctionedPosts)
+            ],
+            'api_response' => $apiData
         ]);
     }
 
@@ -195,7 +350,7 @@ class SanchApiController extends AppController
             ->select(['udise_code', 'school_name'])
             ->where([
                 'udise_code' => $schoolCode,
-                'sanstha_code' => $sansthaCode
+                'sanstha_code' => $sansthaCode                
             ])
             ->first();
 
@@ -270,55 +425,14 @@ class SanchApiController extends AppController
             ], 502);
         }
 
-        $connection = ConnectionManager::get('default');
-        $connection->transactional(function () use (
-            $connection,
-            $school,
+        $prefix = 'S';
+        $this->replaceSanctionedPostRows(
             $schoolCode,
+            (string)$school->school_name,
             $academicYear,
+            $prefix,
             $sanctionedPosts
-        ): void {
-            $connection->execute(
-                'DELETE FROM nonteaching_sanch_post_master WHERE schcd = :schcd AND ac_year = :ac_year',
-                ['schcd' => $schoolCode, 'ac_year' => $academicYear]
-            );
-
-            foreach ($sanctionedPosts as $post) {
-                $connection->execute(
-                    '
-                        INSERT INTO nonteaching_sanch_post_master (
-                            schcd,
-                            school_name,
-                            ac_year,
-                            posttype,
-                            postid,
-                            sanctioned_aided,
-                            sanch_manyata_date_sec,
-                            non_teaching_sm_date
-                        ) VALUES (
-                            :schcd,
-                            :school_name,
-                            :ac_year,
-                            :posttype,
-                            :postid,
-                            :sanctioned_aided,
-                            :sanch_manyata_date_sec,
-                            :non_teaching_sm_date
-                        )
-                    ',
-                    [
-                        'schcd' => $schoolCode,
-                        'school_name' => $school->school_name,
-                        'ac_year' => $academicYear,
-                        'posttype' => $post['posttype'],
-                        'postid' => $post['postid'],
-                        'sanctioned_aided' => $post['sanctioned_aided'],
-                        'sanch_manyata_date_sec' => $post['sanch_manyata_date_sec'],
-                        'non_teaching_sm_date' => $post['non_teaching_sm_date']
-                    ]
-                );
-            }
-        });
+        );
 
         return $this->jsonResponse([
             'success' => true,
@@ -332,6 +446,77 @@ class SanchApiController extends AppController
     }
 
     /**
+     * @param list<array{
+     *     posttype: int,
+     *     postid: int,
+     *     sanctioned_aided: int,
+     *     sanch_manyata_date_sec: ?string,
+     *     non_teaching_sm_date: ?string
+     * }> $sanctionedPosts
+     */
+    private function replaceSanctionedPostRows(
+        string $schoolCode,
+        string $schoolName,
+        string $academicYear,
+        string $prefix,
+        array $sanctionedPosts
+    ): void {
+        $connection = ConnectionManager::get('default');
+        $connection->transactional(function () use (
+            $connection,
+            $schoolCode,
+            $schoolName,
+            $academicYear,
+            $prefix,
+            $sanctionedPosts
+        ): void {
+            $connection->execute(
+                'DELETE FROM nonteaching_sanch_post_master WHERE schcd = :schcd AND prefix = :prefix AND ac_year = :ac_year',
+                ['schcd' => $schoolCode, 'prefix' => $prefix, 'ac_year' => $academicYear]
+            );
+
+            foreach ($sanctionedPosts as $post) {
+                $connection->execute(
+                    '
+                        INSERT INTO nonteaching_sanch_post_master (
+                            schcd,
+                            school_name,
+                            ac_year,
+                            posttype,
+                            postid,
+                            sanctioned_aided,
+                            sanch_manyata_date_sec,
+                            non_teaching_sm_date,
+                            prefix
+                        ) VALUES (
+                            :schcd,
+                            :school_name,
+                            :ac_year,
+                            :posttype,
+                            :postid,
+                            :sanctioned_aided,
+                            :sanch_manyata_date_sec,
+                            :non_teaching_sm_date,
+                            :prefix
+                        )
+                    ',
+                    [
+                        'schcd' => $schoolCode,
+                        'school_name' => $schoolName,
+                        'ac_year' => $academicYear,
+                        'posttype' => $post['posttype'],
+                        'postid' => $post['postid'],
+                        'sanctioned_aided' => $post['sanctioned_aided'],
+                        'sanch_manyata_date_sec' => $post['sanch_manyata_date_sec'],
+                        'non_teaching_sm_date' => $post['non_teaching_sm_date'],
+                        'prefix' => $prefix
+                    ]
+                );
+            }
+        });
+    }
+
+    /**
      * @param array<string|int, mixed> $apiData
      * @return list<array{
      *     posttype: int,
@@ -341,6 +526,94 @@ class SanchApiController extends AppController
      *     non_teaching_sm_date: ?string
      * }>
      */
+    private function normalizeSanctionedPost1112Response(array $apiData): array
+    {
+        $status = strtolower((string)($apiData['status'] ?? ''));
+        $success = array_key_exists('success', $apiData)
+            ? filter_var(
+                $apiData['success'],
+                FILTER_VALIDATE_BOOLEAN,
+                FILTER_NULL_ON_FAILURE
+            )
+            : null;
+        if (
+            $success === false ||
+            in_array($status, ['error', 'failed', 'failure'], true)
+        ) {
+            $message = $apiData['message'] ?? null;
+            throw new \UnexpectedValueException(
+                is_string($message) && trim($message) !== ''
+                    ? $message
+                    : 'The Sanch API reported that synchronization failed.'
+            );
+        }
+
+        $schoolData = $apiData['data'] ?? $apiData;
+        if (!is_array($schoolData)) {
+            throw new \UnexpectedValueException(
+                'The Sanch API response did not contain school data.'
+            );
+        }
+
+        if (array_is_list($schoolData)) {
+            if (count($schoolData) !== 1 || !is_array($schoolData[0])) {
+                throw new \UnexpectedValueException(
+                    'The Sanch API response must contain data for one school.'
+                );
+            }
+            $schoolData = $schoolData[0];
+        }
+
+        $totalPosts = $schoolData['total_sanctioned_posts'] ?? null;
+        if (!is_array($totalPosts)) {
+            throw new \UnexpectedValueException(
+                'The Sanch API response is missing total sanctioned-post counts.'
+            );
+        }
+
+        $finalSmDate = $schoolData['final_sm_date'] ?? null;
+        if ($finalSmDate !== null && !is_string($finalSmDate)) {
+            throw new \UnexpectedValueException(
+                'The Sanch API returned an invalid sanction date.'
+            );
+        }
+
+        $posts = [];
+        $jobpostArray = [
+            'clerk' => 4,
+            'lab_assistant' => 5,
+            'librarian' => 6,
+        ];
+
+        foreach ($jobpostArray as $postName => $postId) {
+            $sanctionedCount = filter_var(
+                $totalPosts[$postName] ?? 0,
+                FILTER_VALIDATE_INT
+            );
+
+            if ($sanctionedCount === false) {
+                throw new \UnexpectedValueException(
+                    "Invalid sanctioned count for {$postName}."
+                );
+            }
+
+            $posts[] = [
+                'posttype' => 2,
+                'postid' => $postId,
+                'sanctioned_aided' => $sanctionedCount,
+                'sanch_manyata_date_sec' => $finalSmDate,
+                'non_teaching_sm_date' => $finalSmDate,
+            ];
+        }
+
+        Log::info(
+            'Normalized Non-Teaching Sanctioned Posts: ' .
+            json_encode($posts, JSON_THROW_ON_ERROR)
+        );
+
+        return $posts;
+    }
+
     private function normalizeSanctionedPostResponse(array $apiData): array
     {
         $status = strtolower((string)($apiData['status'] ?? ''));
@@ -400,20 +673,33 @@ class SanchApiController extends AppController
         }
 
         $posts = [];
+        Log::info('Sanch API data rows for  ' . json_encode($rows, JSON_THROW_ON_ERROR));
         foreach ($rows as $row) {
             if (!is_array($row)) {
                 throw new \UnexpectedValueException('The Sanch API returned an invalid post record.');
             }
 
+             Log::info('Sanch API  ' . json_encode($row, JSON_THROW_ON_ERROR));
+        
             $normalized = [];
             foreach ($row as $key => $value) {
                 $normalized[strtolower(preg_replace('/[^a-z0-9]/i', '', (string)$key) ?? '')] = $value;
             }
 
-            $postType = filter_var(
+             Log::info('Sanch API normalized  ' . json_encode($normalized['totalsanctionedposts'] ?? null, JSON_THROW_ON_ERROR));
+        
+
+            $postType = 2;/*filter_var(
                 $normalized['posttype'] ?? $normalized['posttypeid'] ?? null,
                 FILTER_VALIDATE_INT
-            );
+            );*/
+
+            $jobpostArray = [
+                'lab_assistant' => 5,
+                'clerk' => 4,
+                'librarian' => 6,
+            ];
+
             $postId = filter_var(
                 $normalized['postid'] ?? $normalized['postcode'] ?? null,
                 FILTER_VALIDATE_INT

@@ -288,7 +288,8 @@ private function saveWorkingEmployeePostSummaryData(array $response): array
                             'ddo_code' => $schoolData['ddoCode'] ?? null,
                             'post_id' => $postData['postId'] ?? null,
                             'post_name' => $postData['postName'] ?? 'Unknown',
-                            'total_staff' => $postData['staff'] ?? 0
+                            'total_staff' => $postData['staff'] ?? 0,
+                            'prefix' => $schoolData['prefix'] ?? null
                         ]);
 
                         $postTable->saveOrFail($postEntity);

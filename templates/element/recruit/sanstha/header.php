@@ -79,6 +79,8 @@ function isActiveMenu($controller, $action, $currentController, $currentAction, 
           ) ?>" href="<?= $this->Url->build(['prefix' => 'Recruit', 'controller' => 'Sanstha', 'action' => 'dashboard']); ?>"><i class="fas fa-chart-line me-1"></i> डॅशबोर्ड</a>
         </li>
 
+         
+
         <li class="nav-item">
          <a class="nav-link <?= isActiveMenu(
             'Sanstha',
@@ -90,6 +92,16 @@ function isActiveMenu($controller, $action, $currentController, $currentAction, 
         </li>
 
         <li class="nav-item">
+         <a class="nav-link <?= isActiveMenu(
+            'Sanstha',
+            'postSummary',
+            $currentController,
+            $currentAction,
+            $currentPrefix
+           ) ?>" href="<?= $this->Url->build(['prefix' => 'Recruit', 'controller' => 'Sanstha', 'action' => 'postSummary']); ?>">🚀 पोस्ट सारांश</a>
+        </li>
+
+        <!--li class="nav-item">
             <a class="nav-link <?= isActiveMenu(
                 'Sanstha',
                 'nonteachingWorkingPosts',
@@ -102,9 +114,9 @@ function isActiveMenu($controller, $action, $currentController, $currentAction, 
                 'action' => 'nonteachingWorkingPosts'
             ]); ?>">
             📚कार्यरत पोस्ट</a>
-          </li>
+          </li-->
 
-        <li class="nav-item">
+        <!--li class="nav-item">
           <a class="nav-link <?= isActiveMenu(
               'Sanstha',
               'nonteachingSanctionedPosts',
@@ -116,9 +128,9 @@ function isActiveMenu($controller, $action, $currentController, $currentAction, 
               'controller' => 'Sanstha',
               'action' => 'nonteachingSanctionedPosts'
           ]); ?>">📋 मंजूर पदे</a>
-        </li>
+        </li-->
 
-        <li class="nav-item">
+        <!--li class="nav-item">
           <a class="nav-link <?= isActiveMenu(
               'Sanstha',
               'schoolPostStrength',
@@ -130,7 +142,7 @@ function isActiveMenu($controller, $action, $currentController, $currentAction, 
               'controller' => 'Sanstha',
               'action' => 'schoolPostStrength'
           ]); ?>">📊 पद स्थिती</a>
-        </li>
+        </li-->
 
         <li class="nav-item">
          <a class="nav-link <?= isActiveMenu(

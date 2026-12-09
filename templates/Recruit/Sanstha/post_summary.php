@@ -201,14 +201,14 @@
                                         <th colspan="3">Vacant / Excess Posts</th>
                                     </tr>
                                     <tr>
-                                        <th>Lab</th>
-                                        <th>Lib</th>
+                                        <th>Lab Assistant</th>
+                                        <th>Library Assistant</th>
                                         <th>Jr. Clerk</th>
-                                        <th>Lab</th>
-                                        <th>Lib</th>
+                                        <th>Lab Assistant</th>
+                                        <th>Library Assistant</th>
                                         <th>Jr. Clerk</th>
-                                        <th>Lab</th>
-                                        <th>Lib</th>
+                                        <th>Lab Assistant</th>
+                                        <th>Library Assistant</th>
                                         <th>Jr. Clerk</th>
                                     </tr>
                                 </thead>

@@ -72,6 +72,14 @@ return [
         'token' => env('WORKING_SHALARTH_EMPLOYEE_API_TOKEN'),
         'timeout' => (int)env('WORKING_SHALARTH_EMPLOYEE_API_TIMEOUT', 60),
     ],
+    'SanchSanctionedPostsApi' => [
+        'url' => env(
+            'SANCH_SANCTIONED_POSTS_API_URL',
+            'https://education.maharashtra.gov.in/sanch_hsc/api/getSanctionedPosts'
+        ),
+        'api_key' => env('SANCH_SANCTIONED_POSTS_API_KEY','288ef6073b1aca194e4f7b@SanctionPost!786'),
+        'timeout' => (int)env('SANCH_SANCTIONED_POSTS_API_TIMEOUT', 60),
+    ],
 
     /*
      * Security and encryption configuration

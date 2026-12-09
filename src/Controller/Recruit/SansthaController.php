@@ -966,7 +966,7 @@ class SansthaController extends AppController
             ',
             [
                 'school_code' => $schoolCode,
-                'ac_year' => '2024-25',
+                'ac_year' => '2025-26',
             ]
         )->fetchAll('assoc');
     }
@@ -5473,6 +5473,10 @@ public function processVacacySinglePublish(){
         foreach ($schools as $school) {
             $highestClass = (int)($school->highest_class ?? 0);
             $schoolLevel = $highestClass <= 10 ? 'secondary' : 'higher_secondary';
+
+            if ($schoolLevel === 'higher_secondary' && $highestClass !== 12) {
+                continue;
+            }
 
             $row = [
                 'udise_code' => (string)$school->udise_code,

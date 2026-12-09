@@ -120,6 +120,15 @@ return function (RouteBuilder $routes): void {
             );
 
             $routes->connect(
+                '/sanch-api/sync-sanctioned-posts-11-12',
+                [
+                    'controller' => 'SanchApi',
+                    'action' => 'syncSanctionedPosts11To12',
+                ],
+                ['_method' => 'POST']
+            );
+
+            $routes->connect(
                 '/district/upload-signed-advertisement-pdf',
                 ['controller' => 'District', 'action' => 'uploadSignedAdvertisementPdf'],
                 ['_method' => 'POST']

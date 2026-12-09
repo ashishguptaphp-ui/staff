@@ -3466,7 +3466,7 @@ private function onBoardingAuditHistoryHtml(iterable $auditLogs): string
                 : $log->ip_address;
 
             $createdAt = !empty($log->created_at)
-                            ? h(date('d-m-yy', ($log->created_at)))
+                            ? h(date('d-m-Y', ($log->created_at)))
                             : '';
            
             $action        = h($log->app_stage ?? '');

@@ -147,6 +147,10 @@ class DistrictSuperintendentController extends AppController
                 'status' => 'PostAdvertisement.status',
                 'count' => $postAdvertisementTable->find()->func()->count('PostAdvertisement.id')
             ])
+            ->innerJoin(
+                ['Sansthas' => 'sansthas'],
+                'Sansthas.code = PostAdvertisement.institution_code'
+            )
             ->where([
                'PostAdvertisement.institution_code IN' => $districtSansthaCodes
             ])
