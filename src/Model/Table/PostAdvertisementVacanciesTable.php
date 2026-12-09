@@ -68,6 +68,7 @@ class PostAdvertisementVacanciesTable extends Table
             ->select([
                 'PostAdvertisementVacancies.school_udise_code',
                 'PostAdvertisementVacancies.school_name',
+                'PostAdvertisementVacancies.prefix',
                 'PostAdvertisementVacancies.post_code',
                 'PostAdvertisementVacancies.post_name',
                 'PostAdvertisementVacancies.category',

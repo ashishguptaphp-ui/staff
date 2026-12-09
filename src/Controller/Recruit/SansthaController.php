@@ -1608,19 +1608,25 @@ class SansthaController extends AppController
 
 
         $vacanciesBySchoolLevel = [
-                    //'primary' => [],
                     'secondary' => [],
                     'higher_secondary' => [],
                 ];
 
                 foreach ($ddovacant as $vacant) {
-                    $highestClass = (int)($vacant->highest_class ?? 0);
-                    $schoolLevel =  ($highestClass <= 10 ? 'secondary' : 'higher_secondary');
+                    $prefix = strtoupper(trim((string)($vacant->prefix ?? '')));
+                    $schoolLevel = [
+                        'S' => 'secondary',
+                        'HS' => 'higher_secondary',
+                    ][$prefix] ?? null;
+
+                    if ($schoolLevel === null) {
+                        continue;
+                    }
+
                     $vacanciesBySchoolLevel[$schoolLevel][] = $vacant;
                 }
 
                 $schoolLevelLabels = [
-                    //'primary' => 'प्राथमिक शाळा',
                     'secondary' => 'माध्यमिक शाळा',
                     'higher_secondary' => 'उच्च माध्यमिक शाळा',
                 ];
@@ -1685,6 +1691,28 @@ class SansthaController extends AppController
         $ddovacantTable = TableRegistry::getTableLocator()->get('DdoVacantMaster');                   
         $ddovacant = $ddovacantTable->getAvailableVacancies($usedPostIds, $sanstha_code);
 
+        $ddovacant = $ddovacant->toArray();
+       
+        $schoolLevelLabels = [
+            'S' => 'माध्यमिक शाळा',
+            'HS' => 'उच्च माध्यमिक शाळा',
+        ];
+
+        $allVacancies = [
+            'S' => [],
+            'HS' => [],
+        ];
+
+        foreach ($ddovacant as $vacant) {
+            $prefix = strtoupper(trim((string)($vacant->prefix ?? '')));
+
+            if (!isset($allVacancies[$prefix])) {
+                continue;
+            }
+
+            $allVacancies[$prefix][] = $vacant;
+        }
+
         $approvedLogDocuments = [];
          $rejectLogDocuments = [];
         $applicationIds = array_map(static function ($post): int {
@@ -1742,7 +1770,7 @@ class SansthaController extends AppController
         $this->set('staff', $staffData);
         $this->set('approvedLogDocuments', $approvedLogDocuments);
         $this->set('rejectLogDocuments', $rejectLogDocuments);
-        $this->set(compact('casteCategoriesArray'));
+        $this->set(compact('casteCategoriesArray','allVacancies','schoolLevelLabels','acYear'));
 
 
     }
@@ -2232,10 +2260,11 @@ if ($courtorderDate) {
         $isMinoritySanstha = in_array((int)$identity->Sanstha->minority_sanstha, [2, 3], true);
         $userId = (string)$this->user_id;
        
-        $schoolLevel = strtolower(trim(
-                            (string) ($data['school_level'] ?? '')
-                        ));
-        Log::debug('School Level: ' . $schoolLevel);
+        $schoolLevelInput = $data['school_level'] ?? '';
+        $schoolLevel = is_scalar($schoolLevelInput)
+            ? $this->normalizeAdvertisementSchoolLevel((string)$schoolLevelInput)
+            : null;
+        Log::debug('School Level: ' . ($schoolLevel ?? 'invalid'));
         $submissionKey = strtolower(trim((string)($data['submission_key'] ?? '')));
         $postAdvertisementId = trim((string)($data['post_advertisement_id'] ?? ''));
         $vacancies = $data['vacancies'] ?? null;
@@ -2266,7 +2295,7 @@ if ($courtorderDate) {
         if ($postAdvertisementId === '') {
             return $this->advertisementJsonResponse(['success' => false, 'message' => 'Advertisement ID is required'], 400);
         }
-        if (!in_array($schoolLevel, ['primary', 'secondary', 'higher_secondary'], true)) {
+        if ($schoolLevel === null) {
             return $this->advertisementJsonResponse(['success' => false, 'message' => 'Select a valid school level.'], 400);
         }
         if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $submissionKey)) {
@@ -2625,6 +2654,7 @@ if ($courtorderDate) {
                         'post_id' => $vacancyInput['vacancy_id'],
                         'post_code' => $vacancy->post_id,
                         'post_name' => $vacancy->post_name,
+                        'prefix' => $vacancy->prefix,
                         'highest_class' => $school->highest_class,
                         'pay_scale' => $vacancy->pay_scale,
                         'category' => $vacancyInput['category'],
@@ -2745,6 +2775,20 @@ if ($courtorderDate) {
             'success' => true,
             'message' => 'Application forwarded successfully',
         ]);
+    }
+
+    private function normalizeAdvertisementSchoolLevel(string $schoolLevel): ?string
+    {
+        $schoolLevel = strtoupper(trim($schoolLevel));
+
+        return [
+            'P' => 'primary',
+            'PRIMARY' => 'primary',
+            'S' => 'secondary',
+            'SECONDARY' => 'secondary',
+            'HS' => 'higher_secondary',
+            'HIGHER_SECONDARY' => 'higher_secondary',
+        ][$schoolLevel] ?? null;
     }
 
     private function advertisementJsonResponse(array $body, int $status = 200): Response
@@ -3996,7 +4040,10 @@ public function saveStaffOnboarding()
 
         $vacancies =
             $data['vacancies'] ?? [];
-        $schoolLevel = $data['school_level'] ?? null;
+        $schoolLevelInput = $data['school_level'] ?? '';
+        $schoolLevel = is_scalar($schoolLevelInput)
+            ? $this->normalizeAdvertisementSchoolLevel((string)$schoolLevelInput)
+            : null;
             
           if (empty($vacancies)) {
 
@@ -4009,7 +4056,7 @@ public function saveStaffOnboarding()
                     ]));
             }
 
-        if (!in_array($schoolLevel, ['primary', 'secondary', 'higher_secondary'], true)) {
+        if ($schoolLevel === null) {
             return $this->response
                 ->withType('application/json')
                 ->withStatus(400)
@@ -4086,6 +4133,7 @@ public function saveStaffOnboarding()
                                     'post_id'   => $vacancyId,
                                     'post_code'   => $existingEntity->post_id,
                                     'post_name'   => $existingEntity->post_name,
+                                    'prefix'   => $existingEntity->prefix,
                                     'highest_class' => $schools->highest_class ?? null,
                                     'category'   => $vacancy['category']
                                 ];
@@ -5170,7 +5218,10 @@ public function processVacacySinglePublish(){
 
         $vacancies =
             $data['vacancies'] ?? [];
-        $schoolLevel = $data['school_level'] ?? null;
+        $schoolLevelInput = $data['school_level'] ?? '';
+        $schoolLevel = is_scalar($schoolLevelInput)
+            ? $this->normalizeAdvertisementSchoolLevel((string)$schoolLevelInput)
+            : null;
 
         $requiredFiles = [
             'advApprovelFile' => 'adv_approval',
@@ -5227,7 +5278,7 @@ public function processVacacySinglePublish(){
                     ]));
             }
 
-        if (!in_array($schoolLevel, ['primary', 'secondary', 'higher_secondary'], true)) {
+        if ($schoolLevel === null) {
             return $this->response
                 ->withType('application/json')
                 ->withStatus(400)
@@ -5345,6 +5396,7 @@ public function processVacacySinglePublish(){
                                     'post_id'   => $vacancyId,
                                     'post_code'   => $existingEntity->post_id,
                                     'post_name'   => $existingEntity->post_name,
+                                    'prefix'   => $existingEntity->prefix,
                                     'highest_class' => $schools->highest_class ?? null,
                                     'category'   => $vacancy['category']
                                 ];

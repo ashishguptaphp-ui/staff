@@ -600,12 +600,12 @@
       <!-- Right Side Buttons -->
     <div class="d-flex gap-2">
 
-       <button  class="btn btn-primary btn-sm action-ud startApplication-open-single-published"
+       <!--button  class="btn btn-primary btn-sm action-ud startApplication-open-single-published"
                     data-staffObject='<?php echo json_encode($staff, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>'
                     data-id='NGG-2025-001'
                     data-mode='2' app-step='1'>
                 जाहिरात प्रसिद्ध
-        </button>
+        </button-->
 
      <button  class="btn btn-primary btn-sm action-ud startApplication-open-already-published"
                     data-staffObject='<?php echo json_encode($staff, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>'
@@ -714,28 +714,6 @@
 </div>
 
 
-
-
-<?php
-$vacanciesBySchoolLevel = [
-    //'primary' => [],
-    'secondary' => [],
-    'higher_secondary' => [],
-];
-
-foreach ($ddovacant as $vacant) {
-    $highestClass = (int)($vacant->highest_class ?? 0);
-    $schoolLevel =  ($highestClass <= 10 ? 'secondary' : 'higher_secondary');
-    $vacanciesBySchoolLevel[$schoolLevel][] = $vacant;
-}
-
-$schoolLevelLabels = [
-    //'primary' => 'प्राथमिक शाळा',
-    'secondary' => 'माध्यमिक शाळा',
-    'higher_secondary' => 'उच्च माध्यमिक शाळा',
-];
-?>
-
 <!-- Slide Panel -->
 <div id="startApplicationSlider" class="slide-panel" aria-hidden="true" style="border:3px solid #537895;">
      <!-- Header -->
@@ -843,7 +821,7 @@ $schoolLevelLabels = [
                         <tbody>                        
                             <?php
                             $idx = 1;
-                            foreach ($vacanciesBySchoolLevel as $schoolLevel => $levelVacancies):
+                            foreach ($allVacancies as $schoolLevel => $levelVacancies):
                             ?>
                             <tr class="table-secondary">
                                 <th colspan="4"><?= h($schoolLevelLabels[$schoolLevel]) ?></th>
@@ -1242,7 +1220,7 @@ $schoolLevelLabels = [
                         <tbody>                        
                             <?php
                             $idx = 1;
-                            foreach ($vacanciesBySchoolLevel as $schoolLevel => $levelVacancies):
+                            foreach ($allVacancies as $schoolLevel => $levelVacancies):
                             ?>
                             <tr class="table-secondary">
                                 <th colspan="4"><?= h($schoolLevelLabels[$schoolLevel]) ?></th>
@@ -1503,7 +1481,7 @@ $schoolLevelLabels = [
 
 </div>
 
-<?php echo $this->element('recruit/sanstha/singlepublish', ['vacanciesBySchoolLevel' => $vacanciesBySchoolLevel,'schoolLevelLabels' => $schoolLevelLabels]) ?>
+<?php echo $this->element('recruit/sanstha/singlepublish', ['vacanciesBySchoolLevel' => $allVacancies,'schoolLevelLabels' => $schoolLevelLabels]) ?>
 
 <script>
 

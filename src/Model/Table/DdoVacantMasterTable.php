@@ -25,6 +25,7 @@ class DdoVacantMasterTable extends Table
                 'DdoVacantMaster.id',
                 'DdoVacantMaster.post_name',
                 'DdoVacantMaster.post_id',
+                'DdoVacantMaster.prefix',
                 'school_name' => 'Schools.school_name',
                 'udise_code' => 'Schools.udise_code',
                 'highest_class' => 'Schools.highest_class',
@@ -33,6 +34,7 @@ class DdoVacantMasterTable extends Table
             'DdoVacantMaster.id',
             'DdoVacantMaster.post_name',
             'DdoVacantMaster.post_id',
+            'DdoVacantMaster.prefix',
             'Schools.school_name',
             'Schools.udise_code',
             'Schools.highest_class'
