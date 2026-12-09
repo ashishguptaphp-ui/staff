@@ -17,7 +17,132 @@ class SanchApiController extends AppController
     {
         parent::beforeFilter($event);
         $this->FormProtection->setConfig('unlockedActions', [
-            'syncNonteachingSanctionedPosts'
+            'syncNonteachingSanctionedPosts',
+            'fetchNonteachingSanctionedPosts'
+        ]);
+    }
+
+    public function fetchNonteachingSanctionedPosts(): Response
+    {
+        $this->Authorization->skipAuthorization();
+        $this->request->allowMethod(['post']);
+
+        $identity = $this->request->getAttribute('identity');
+        if (!$identity) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'Authentication is required.'
+            ], 401);
+        }
+
+        $userData = $identity->getOriginalData();
+        if (($userData->role ?? null) !== 'sanstha') {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'Access denied. Sanstha user required.'
+            ], 403);
+        }
+
+        $sansthaCode = trim((string)($identity->Sanstha->code ?? ''));
+        if ($sansthaCode === '') {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'Sanstha code is not available for this user.'
+            ], 400);
+        }
+
+        $schoolCode = trim((string)$this->request->getData('school_code'));
+        if ($schoolCode === '' || !ctype_digit($schoolCode)) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'A valid school code is required.'
+            ], 400);
+        }
+
+        $academicYear = trim((string)$this->request->getData('ac_year'));
+        if ($academicYear !== '2024-25' && $academicYear !== '2025-26') {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'Only academic years 2024-25 and 2025-26 are supported.'
+            ], 400);
+        }
+
+        $school = $this->fetchTable('Schools')->find()
+            ->select(['udise_code', 'school_name'])
+            ->where([
+                'udise_code' => $schoolCode,
+                'sanstha_code' => $sansthaCode
+            ])
+            ->first();
+
+        if (!$school) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'The selected school does not belong to this Sanstha.'
+            ], 404);
+        }
+
+        $password = Configure::read('SANCH_NONTEACHING_API_PASSWORD');
+        if (!is_string($password) || $password === '') {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'The Sanch API password is not configured on the server.'
+            ], 500);
+        }
+
+        $http = new Client([
+            'timeout' => 60,
+            'connect_timeout' => 10
+        ]);
+
+        try {
+            $apiResponse = $http->post(
+                'https://education.maharashtra.gov.in/sanch/reports/sanchSanctionNonteachingPostsToStaffPortalAPI',
+                json_encode([
+                    'school_code' => (string)$school->udise_code,
+                    'ac_year' => $academicYear,
+                    'password' => $password
+                ], JSON_THROW_ON_ERROR),
+                [
+                    'headers' => [
+                        'Content-Type' => 'application/json',
+                        'Accept' => 'application/json'
+                    ]
+                ]
+            );
+        } catch (\Cake\Http\Client\Exception\NetworkException $exception) {
+            $this->log('Unable to connect to the Sanch non-teaching sanctioned-post API.', 'error');
+
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'Unable to connect to the Sanch API. Please try again later.'
+            ], 502);
+        }
+
+        if (!$apiResponse->isOk()) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'The Sanch API returned HTTP ' . $apiResponse->getStatusCode() . '.'
+            ], 502);
+        }
+
+        $apiData = $apiResponse->getJson();
+        if (!is_array($apiData)) {
+            return $this->jsonResponse([
+                'success' => false,
+                'message' => 'The Sanch API returned an invalid JSON response.'
+            ], 502);
+        }
+
+        return $this->jsonResponse([
+            'success' => true,
+            'message' => 'Sanch API response received.',
+            'school' => [
+                'code' => (string)$school->udise_code,
+                'name' => (string)$school->school_name
+            ],
+            'ac_year' => $academicYear,
+            'api_response' => $apiData
         ]);
     }
 

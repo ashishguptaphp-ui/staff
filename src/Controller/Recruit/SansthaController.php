@@ -57,6 +57,7 @@ class SansthaController extends AppController
             'processVacacyPublish',
             'getStaffadvertisementDetails',
             'processVacacySinglePublish',
+            'postSummary'
         ]);
 
         $user = $this->request->getAttribute('identity');
@@ -699,6 +700,21 @@ class SansthaController extends AppController
             'totals',
             'selectionError'
         ));
+    }
+
+    public function sanchApiResponse()
+    {
+        $this->Authorization->skipAuthorization();
+        $this->viewBuilder()->setLayout('recruit-sanstha');
+
+        $schools = $this->fetchTable('Schools')->find()
+            ->select(['udise_code', 'school_name'])
+            ->where(['sanstha_code' => $this->username])
+            ->distinct()
+            ->orderBy(['school_name' => 'ASC'])
+            ->all();
+
+        $this->set('schools', $schools);
     }
 
     public function createSchoolVacantPost()
@@ -5383,5 +5399,64 @@ public function processVacacySinglePublish(){
 
     }
 
+
+    public function postSummary()
+    {
+        $this->Authorization->skipAuthorization();
+        $this->viewBuilder()->setLayout('recruit-sanstha');
+
+        $schoolsTable = TableRegistry::getTableLocator()->get('Schools');
+        $schools = $schoolsTable->find()
+            ->select(['udise_code', 'school_name', 'highest_class'])
+            ->where(['sanstha_code' => $this->username])
+            ->distinct()
+            ->orderBy(['school_name' => 'ASC'])
+            ->all();
+
+        $summaries = [
+            'secondary' => [],
+            'higher_secondary' => []
+        ];
+
+        foreach ($schools as $school) {
+            $highestClass = (int)($school->highest_class ?? 0);
+            $schoolLevel = $highestClass <= 10 ? 'secondary' : 'higher_secondary';
+
+            $row = [
+                'udise_code' => (string)$school->udise_code,
+                'school_name' => $school->school_name,
+                'sanctioned' => ['lab' => 0, 'lib' => 0, 'clerk' => 0],
+                'working' => ['lab' => 0, 'lib' => 0, 'clerk' => 0]
+            ];
+
+            foreach ($this->getSchoolPostStrength((string)$school->udise_code) as $post) {
+                $postName = mb_strtolower((string)($post['post_name'] ?? ''), 'UTF-8');
+                $category = null;
+
+                if (strpos($postName, 'lab') !== false
+                    || strpos($postName, 'प्रयोगशाला') !== false) {
+                    $category = 'lab';
+                } elseif (strpos($postName, 'lib') !== false
+                    || strpos($postName, 'ग्रंथ') !== false
+                    || strpos($postName, 'लायब्रेर') !== false) {
+                    $category = 'lib';
+                } elseif (strpos($postName, 'clerk') !== false
+                    || strpos($postName, 'लिपीक') !== false
+                    || strpos($postName, 'कनिष्ठ') !== false) {
+                    $category = 'clerk';
+                }
+
+                if ($category !== null) {
+                    $row['sanctioned'][$category] += (int)($post['sanctioned_posts'] ?? 0);
+                    $row['working'][$category] += (int)($post['working_posts'] ?? 0);
+                }
+            }
+
+            $summaries[$schoolLevel][] = $row;
+        }
+
+        $this->set('summaries', $summaries);
+        $this->set('academicYear', '2025-26');
+    }
 
   }

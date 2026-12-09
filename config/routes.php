@@ -111,6 +111,15 @@ return function (RouteBuilder $routes): void {
             );
 
             $routes->connect(
+                '/sanch-api/fetch-nonteaching-sanctioned-posts',
+                [
+                    'controller' => 'SanchApi',
+                    'action' => 'fetchNonteachingSanctionedPosts',
+                ],
+                ['_method' => 'POST']
+            );
+
+            $routes->connect(
                 '/district/upload-signed-advertisement-pdf',
                 ['controller' => 'District', 'action' => 'uploadSignedAdvertisementPdf'],
                 ['_method' => 'POST']
