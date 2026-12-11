@@ -172,7 +172,7 @@ function isActiveMenu($controller, $action, $currentController, $currentAction, 
                   $currentController,
                   $currentAction,
                   $currentPrefix
-              ) ?>" href="<?= $this->Url->build(['prefix' => 'Recruit',"controller" => "Sanstha", "action" => "staffSeniorityList"]); ?>"><i class="fas fa-users me-1"></i> वैयक्तिक मान्यता </a>
+              ) ?>" href="<?= $this->Url->build(['prefix' => 'Recruit',"controller" => "Sanstha", "action" => "staffSeniorityList"]); ?>"><i class="fas fa-users me-1"></i> वैयक्तिक मान्यता</a>
           </li>
 
 

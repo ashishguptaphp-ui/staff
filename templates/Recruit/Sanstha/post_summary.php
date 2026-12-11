@@ -132,19 +132,19 @@
 
 <main class="container-fluid py-4 post-summary-page">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-        <div>
+        <!--div>
             <h1 class="h5 mb-1">Sansthas - Post Summary</h1>
             <p class="text-secondary mb-0">Lab, library and junior clerk post position.</p>
-        </div>
-        <button type="button" class="btn btn-outline-primary" onclick="window.print()">
+        </div-->
+        <!--button type="button" class="btn btn-outline-primary" onclick="window.print()">
             <i class="fa-solid fa-print me-1"></i> Print
-        </button>
+        </button-->
     </div>
 
     <?php
     $reportTypes = [
-        'secondary' => 'Secondary Sansthas – Post Summary',
-        'higher_secondary' => 'Higher Secondary Sansthas – Post Summary'
+        'secondary' => 'माध्यमिक विद्यालय – रिक्त व अतिरिक्त पदांची स्थिती',
+        'higher_secondary' => 'उच्च माध्यमिक विद्यालय – रिक्त व अतिरिक्त पदांची स्थिती'
     ];
     ?>
 

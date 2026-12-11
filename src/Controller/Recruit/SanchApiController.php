@@ -92,6 +92,8 @@ class SanchApiController extends AppController
         $config = Configure::read('SanchSanctionedPostsApi');
         $apiKey = $config['api_key'] ?? null;
         $apiUrl = $config['url'] ?? null;
+
+        Log::info('Syncing sanctioned posts 11-12 for school ' . $schoolCode . ' (ac_year: ' . $academicYear . ') using Sanch API: ' . $apiUrl);
         if (!is_string($apiKey) || trim($apiKey) === '' || !is_string($apiUrl) || trim($apiUrl) === '') {
             return $this->jsonResponse([
                 'success' => false,
@@ -119,6 +121,8 @@ class SanchApiController extends AppController
                     ]
                 ]
             );
+
+            Log::info('Sanch 11-12 API response for school ' . $schoolCode . ' (ac_year: ' . $academicYear . '): ' . $apiResponse->getBody());
         } catch (\Cake\Http\Client\Exception\NetworkException $exception) {
             $this->log('Unable to connect to the Sanch 11-12 sanctioned-post API.', 'error');
 
@@ -136,6 +140,7 @@ class SanchApiController extends AppController
         }
 
         $apiData = $apiResponse->getJson();
+        Log::info('Sanch 11-12 API response for school ' . $schoolCode . ' (ac_year: ' . $academicYear . '): ' . json_encode($apiData, JSON_THROW_ON_ERROR));
         if (!is_array($apiData)) {
             return $this->jsonResponse([
                 'success' => false,
@@ -145,6 +150,7 @@ class SanchApiController extends AppController
 
         try {
             $sanctionedPosts = $this->normalizeSanctionedPost1112Response($apiData);
+            Log::info('Normalized sanctioned posts for school ' . $schoolCode . ' (ac_year: ' . $academicYear . '): ' . json_encode($sanctionedPosts, JSON_THROW_ON_ERROR));
         } catch (\UnexpectedValueException $exception) {
             return $this->jsonResponse([
                 'success' => false,
@@ -686,8 +692,7 @@ class SanchApiController extends AppController
                 $normalized[strtolower(preg_replace('/[^a-z0-9]/i', '', (string)$key) ?? '')] = $value;
             }
 
-             Log::info('Sanch API normalized  ' . json_encode($normalized['totalsanctionedposts'] ?? null, JSON_THROW_ON_ERROR));
-        
+            
 
             $postType = 2;/*filter_var(
                 $normalized['posttype'] ?? $normalized['posttypeid'] ?? null,

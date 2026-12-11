@@ -25,7 +25,7 @@ class WorkingShalarthEmployeeApiService
 
         $url = $config['url'].'/empinfo/post-summary/sanstha/'.$sansthaCode.'/'.$prefix;
 
-      
+      Log::debug('Fetching working employee summary from API: ' . $url);
         $headers = [
             'Accept' => 'application/json'
         ];
@@ -52,7 +52,7 @@ class WorkingShalarthEmployeeApiService
             ]
         );
 
-    
+    Log::debug('Working Employee API response: ' . $apiResponse->getBody());
 
         // Check API HTTP status
         if (!$apiResponse->isOk()) {

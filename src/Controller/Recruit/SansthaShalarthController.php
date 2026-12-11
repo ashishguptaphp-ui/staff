@@ -76,7 +76,11 @@ public function syncWorkingEmployeePostSummary(): Response
     try {
         $apiService = new WorkingShalarthEmployeeApiService();
 
+        Log::info('Syncing working employee post summary for Sanstha: ' . $sansthaCode . ', Prefix: ' . $prefix);
+
         $apiData = $apiService->fetchSummary($sansthaCode, $prefix);
+
+        Log::info('Working Employee API response: ' . json_encode($apiData, JSON_THROW_ON_ERROR));
 
         if (!empty($apiData['not_found'])) {
             $message = $apiData['message'] ?? null;
@@ -93,6 +97,7 @@ public function syncWorkingEmployeePostSummary(): Response
             $apiData
         );
 
+        Log::info('Working employee post summary synchronized successfully: ' . json_encode($saveResult, JSON_THROW_ON_ERROR));
         return $this->response
             ->withType('application/json')
             ->withStringBody(json_encode([

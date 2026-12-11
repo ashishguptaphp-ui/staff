@@ -9,21 +9,21 @@ use Cake\Validation\Validator;
 class PostAdvertisementVacanciesTable extends Table
 {
     public const GRAND_OPTIONS = [
-        100 => '100% अनुदानित (Fully Aided)',
-        80 => '80% अंशतः अनुदानित',
-        60 => '60% अंशतः अनुदानित',
-        40 => '40% अंशतः अनुदानित',
-        20 => '20% अंशतः अनुदानित',
-        0 => 'विनाअनुदानित (Partially Aided)',
+        100 => '100% Fully Aided',
+        80 => '80% Partially Aided',
+        60 => '60% Partially Aided',
+        40 => '40% Partially Aided',
+        20 => '20% Partially Aided',
+        0 => 'Unaided',
     ];
 
     public const VACANT_REASON_OPTIONS = [
-        1 => 'सेवानिवृत्ती (Retirement)',
-        2 => 'बदली (Transfer)',
-        3 => 'सेवासमाप्ती / बडतर्फी',
-        4 => 'नवीन पदनिर्मिती',
-        5 => 'मृत्यू (Death)',
-        6 => 'पदोन्नती (Promotion)',
+        1 => 'Retirement',
+        2 => 'Transfer',
+        3 => 'Termination',
+        4 => 'Creation',
+        5 => 'Death',
+        6 => 'Promotion',
     ];
 
     public function initialize(array $config): void

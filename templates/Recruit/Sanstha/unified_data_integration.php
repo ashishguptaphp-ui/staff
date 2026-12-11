@@ -232,10 +232,10 @@
             <i class="fa-solid fa-arrows-rotate"></i>
             <span>Sync All Non-Teaching Working Posts (S)</span>
         </button-->
-        <button type="button" class="data-sync-btn sync-nonteaching-working-post" data-prefix="HS">
+        <!--button type="button" class="data-sync-btn sync-nonteaching-working-post" data-prefix="HS">
             <i class="fa-solid fa-arrows-rotate"></i>
             <span>Sync All Non-Teaching Working Posts (HS)</span>
-        </button>
+        </button-->
     </div>
 
     <span id="nonteaching-sync-message" role="status" aria-live="polite"></span>
@@ -248,6 +248,7 @@
     <table>
         <thead>
             <tr>
+                <th rowspan="2">S No.</th>
                 <th rowspan="2">UDISE Code</th>
                 <th rowspan="2">School Name</th>
                 <th style="text-align:center;">Data Sync</th>
@@ -255,9 +256,11 @@
             
         </thead>
         <tbody>
-           
-            <?php foreach ($schools as $s): ?>
+            <?php  
+            $idx =1;
+           foreach ($schools as $s): ?>
                 <tr>
+                    <td><?= h($idx) ?>.</td>
                     <td><?= h($s->udise_code) ?></td>
                     <td><?= h($s->school_name) ?></td>
                     <td class="text-center">
@@ -277,29 +280,38 @@
                             <span>Sync Sanctioned Posts (2024-25)(S)</span>
                         </button-->
                         <span class="sync-sanctioned-post-message d-block mt-1" role="status" aria-live="polite"></span>
-                        <button type="button" class="data-sync-btn auto-sync-create-vacancies mt-3"
+                        <!--button type="button" class="data-sync-btn auto-sync-create-vacancies mt-3"
                                 data-school-code="<?= h($s->udise_code) ?>"
-                                data-ac-year="2025-26">
+                                data-ac-year="2025-26"
+                                data-prefix="S">
                             <i class="fa-solid fa-wand-magic-sparkles"></i>
                             <span>Auto Sync &amp; Create Vacant Posts (S)</span>
-                        </button>
+                        </button-->
                         <span class="auto-sync-create-vacancies-message d-block mt-1" role="status" aria-live="polite"></span>
                         <?php if ((int)($s->highest_class ?? 0) === 12): ?>
-                            <button type="button" class="data-sync-btn hsc-api-btn fetch-hsc-sanctioned-posts mt-3"
+                            <!--button type="button" class="data-sync-btn auto-sync-create-vacancies hsc-api-btn mt-3"
+                                    data-school-code="<?= h($s->udise_code) ?>"
+                                    data-ac-year="2025-26"
+                                    data-prefix="HS">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                <span>Auto Sync &amp; Create Vacant Posts (HS)</span>
+                            </button-->
+                            <span class="auto-sync-create-vacancies-message d-block mt-1" role="status" aria-live="polite"></span>
+                            <!--button type="button" class="data-sync-btn hsc-api-btn fetch-hsc-sanctioned-posts mt-3"
                                     data-school-code="<?= h($s->udise_code) ?>"
                                     data-ac-year="2025-26">
                                 <i class="fa-solid fa-magnifying-glass"></i>
                                 <span>Sync Sanctioned Posts (2025-26)(HS)</span>
-                            </button>
+                            </button-->
                             <span class="fetch-hsc-sanctioned-post-message d-block mt-1" role="status" aria-live="polite"></span>
-                            <details class="fetch-hsc-sanctioned-post-response d-none mt-1 text-start">
+                            <!--details class="fetch-hsc-sanctioned-post-response d-none mt-1 text-start">
                                 <summary>View API response</summary>
                                 <pre class="small text-wrap mb-0"></pre>
-                            </details>
+                            </details-->
                         <?php endif; ?>
                     </td>
                 </tr>
-            <?php endforeach; ?>
+            <?php $idx++; endforeach; ?>
         </tbody>
     </table>
 </div>
@@ -395,8 +407,8 @@
             const originalContent = button.innerHTML;
             const schoolCode = button.getAttribute('data-school-code');
             const academicYear = button.getAttribute('data-ac-year');
-            const cell = $(button).closest('td');
-            const message = cell.find('.auto-sync-create-vacancies-message');
+            const prefix = button.getAttribute('data-prefix');
+            const message = $(button).nextAll('.auto-sync-create-vacancies-message').first();
             const csrfToken = $('meta[name="csrfToken"]').attr('content');
 
             async function postJson(url, payload) {
@@ -411,7 +423,7 @@
             }
 
             button.disabled = true;
-            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing working posts...';
+            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing working posts (' + prefix + ')...';
             message.text('').removeClass('text-danger text-success');
 
             try {
@@ -421,33 +433,39 @@
                   "controller" => "SansthaShalarth",
                   "action" => "syncNonteachingWorkingPost"
                 ]); ?>',
-                { prefix: 'S' }
+                { prefix: prefix }
               );
               if (!workingResponse.success) {
                 throw new Error(workingResponse.message || 'Working-post sync failed.');
               }
 
-              button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing sanctioned posts...';
+              button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing sanctioned posts (' + prefix + ')...';
               const sanctionedResponse = await postJson(
-                '<?= $this->Url->build([
-                  "prefix" => "Recruit",
-                  "controller" => "SanchApi",
-                  "action" => "syncNonteachingSanctionedPosts"
-                ]); ?>',
+                prefix === 'HS'
+                  ? '<?= $this->Url->build([
+                    "prefix" => "Recruit",
+                    "controller" => "SanchApi",
+                    "action" => "syncSanctionedPosts11To12"
+                  ]); ?>'
+                  : '<?= $this->Url->build([
+                    "prefix" => "Recruit",
+                    "controller" => "SanchApi",
+                    "action" => "syncNonteachingSanctionedPosts"
+                  ]); ?>',
                 { school_code: schoolCode, ac_year: academicYear }
               );
               if (!sanctionedResponse.success) {
                 throw new Error(sanctionedResponse.message || 'Sanctioned-post sync failed.');
               }
 
-              button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating vacant posts...';
+              button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating vacant posts (' + prefix + ')...';
               const createResponse = await postJson(
                 '<?= $this->Url->build([
                   "prefix" => "Recruit",
                   "controller" => "Sanstha",
                   "action" => "createMissingNonteachingVacantPosts"
                 ]); ?>',
-                { school_code: schoolCode, ac_year: academicYear }
+                { school_code: schoolCode, ac_year: academicYear, prefix: prefix }
               );
               if (!createResponse.success) {
                 throw new Error(createResponse.message || 'Vacant-post creation failed.');

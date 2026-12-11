@@ -110,7 +110,7 @@ class SansthaController extends AppController
         //$schools = $schoolsTable->find()->where(['cluster_code' => $this->username])->all();
 
         $schools = $schoolsTable->find()->where(['sanstha_code' => $this->username])
-            ->all();
+            ->distinct(['udise_code'])->all();
        
         $totalSchools = $schools->count();
         // Schools with school_close = 'NO'
@@ -520,6 +520,7 @@ class SansthaController extends AppController
         $schoolsTable = TableRegistry::getTableLocator()->get('Schools');
 
         $schools = $schoolsTable->find()->where(['sanstha_code' => $this->username])
+            ->distinct(['udise_code'])
             ->all();
 
         $this->set('schools', $schools);
@@ -920,6 +921,10 @@ class SansthaController extends AppController
         $academicYear = is_scalar($academicYearInput)
             ? trim((string)$academicYearInput)
             : '';
+        $prefixInput = $this->request->getData('prefix');
+        $prefix = is_scalar($prefixInput)
+            ? trim((string)$prefixInput)
+            : 'S';
 
         if ($schoolCode === '' || !ctype_digit($schoolCode)) {
             return $this->advertisementJsonResponse([
@@ -935,8 +940,15 @@ class SansthaController extends AppController
             ], 400);
         }
 
+        if (!in_array($prefix, ['S', 'HS'], true)) {
+            return $this->advertisementJsonResponse([
+                'success' => false,
+                'message' => 'A valid school level is required.'
+            ], 400);
+        }
+
         $school = $this->fetchTable('Schools')->find()
-            ->select(['udise_code', 'school_name'])
+            ->select(['udise_code', 'school_name', 'highest_class'])
             ->where([
                 'udise_code' => $schoolCode,
                 'sanstha_code' => $this->username,
@@ -950,17 +962,24 @@ class SansthaController extends AppController
             ], 404);
         }
 
+        if ($prefix === 'HS' && (int)($school->highest_class ?? 0) !== 12) {
+            return $this->advertisementJsonResponse([
+                'success' => false,
+                'message' => 'Higher-secondary vacant posts can only be created for higher-secondary schools.'
+            ], 400);
+        }
+
         $postStrength = $this->getSchoolPostStrength(
             (string)$school->udise_code,
             $academicYear,
-            'S'
+            $prefix
         );
         $workingPostDetailsTable = $this->fetchTable('NonteachingWorkingPostDetails');
         $workingPostDdo = $workingPostDetailsTable->find()
             ->select(['ddo_code'])
             ->where([
                 'school_udise_id' => (string)$school->udise_code,
-                'prefix' => 'S',
+                'prefix' => $prefix,
                 'ddo_code IS NOT' => null,
             ])
             ->orderBy(['ddo_code' => 'ASC'])
@@ -986,7 +1005,8 @@ class SansthaController extends AppController
                 $postStrength,
                 $vacantMasterTable,
                 $school,
-                $ddoCode
+                $ddoCode,
+                $prefix
             ): int {
                 $createdCount = 0;
 
@@ -1008,6 +1028,7 @@ class SansthaController extends AppController
                     $existingPostCount = $vacantMasterTable->find()
                         ->where([
                             'school_udise_code' => (string)$school->udise_code,
+                            'prefix' => $prefix,
                             'OR' => [
                                 'sanch_post_id' => $sanctionedPostId,
                                 'post_id' => $sanctionedPostId,
@@ -1032,7 +1053,7 @@ class SansthaController extends AppController
                             'post_name' => trim((string)($post['post_name'] ?? '')),
                             'ddo_code' => $ddoCode !== '' ? $ddoCode : null,
                             'pay_scale' => $post['salary'] ?? null,
-                            'prefix' => 'S',
+                            'prefix' => $prefix,
                         ]);
                         $vacantMasterTable->saveOrFail(
                             $vacancy,
@@ -1062,7 +1083,7 @@ class SansthaController extends AppController
             'data' => [
                 'school_code' => (string)$school->udise_code,
                 'ac_year' => $academicYear,
-                'prefix' => 'S',
+                'prefix' => $prefix,
                 'created_post_count' => $createdCount,
             ],
         ]);
@@ -1783,6 +1804,7 @@ class SansthaController extends AppController
         $ddovacantTable = TableRegistry::getTableLocator()->get('DdoVacantMaster');                   
         $ddovacant = $ddovacantTable->getAvailableVacancies($usedPostIds, $sanstha_code);
 
+//echo "<pre/>";print_r($ddovacant);exit;
 
         $vacanciesBySchoolLevel = [
                     'secondary' => [],
@@ -1808,6 +1830,7 @@ class SansthaController extends AppController
                     'higher_secondary' => 'उच्च माध्यमिक शाळा',
                 ];
 
+//echo "<pre/>";print_r($vacanciesBySchoolLevel);exit;
         $this->set('ng2g', $ng2g);
         $this->set('ddovacant', $ddovacant); 
         $this->set('vacanciesBySchoolLevel', $vacanciesBySchoolLevel); 
@@ -5634,13 +5657,16 @@ public function processVacacySinglePublish(){
         $this->Authorization->skipAuthorization();
         $this->viewBuilder()->setLayout('recruit-sanstha');
 
-        $schoolsTable = TableRegistry::getTableLocator()->get('Schools');
-        $schools = $schoolsTable->find()
-            ->select(['udise_code', 'school_name', 'highest_class'])
-            ->where(['sanstha_code' => $this->username])
-            ->distinct()
-            ->orderBy(['school_name' => 'ASC'])
-            ->all();
+       $schoolsTable = TableRegistry::getTableLocator()->get('Schools');
+       $schools = $schoolsTable->find()
+                    ->select(['udise_code', 'school_name', 'highest_class'])
+                    ->where(['sanstha_code' => $this->username])
+                    ->distinct(['udise_code'])
+                    ->orderBy([
+                        'udise_code' => 'ASC',
+                        'school_name' => 'ASC'
+                    ])
+                    ->all();
 
         $summaries = [
             'secondary' => [],
@@ -5648,35 +5674,28 @@ public function processVacacySinglePublish(){
         ];
 
         foreach ($schools as $school) {
-            $highestClass = (int)($school->highest_class ?? 0);
-            //$schoolLevel = $highestClass <= 10 ? 'secondary' : 'higher_secondary';
-            $schoolLevel = 'secondary';
 
-            /*if ($schoolLevel === 'higher_secondary' && $highestClass !== 12) {
-                continue;
-            }*/
+            $highestClass = (int)($school->highest_class ?? 0);
 
             $row = [
                 'udise_code' => (string)$school->udise_code,
                 'school_name' => $school->school_name,
+                'highest_class' => $highestClass,
                 'sanctioned' => ['lab' => 0, 'lib' => 0, 'clerk' => 0],
                 'working' => ['lab' => 0, 'lib' => 0, 'clerk' => 0]
             ];
 
             foreach ($this->getSchoolPostStrength((string)$school->udise_code) as $post) {
+
                 $postName = mb_strtolower((string)($post['post_name'] ?? ''), 'UTF-8');
+
                 $category = null;
 
-                if (strpos($postName, 'lab') !== false
-                    || strpos($postName, 'प्रयोगशाला') !== false) {
+                if (strpos($postName, 'lab') !== false || strpos($postName, 'प्रयोगशाला') !== false) {
                     $category = 'lab';
-                } elseif (strpos($postName, 'lib') !== false
-                    || strpos($postName, 'ग्रंथ') !== false
-                    || strpos($postName, 'लायब्रेर') !== false) {
+                } elseif (strpos($postName, 'lib') !== false || strpos($postName, 'ग्रंथ') !== false) {
                     $category = 'lib';
-                } elseif (strpos($postName, 'clerk') !== false
-                    || strpos($postName, 'लिपीक') !== false
-                    || strpos($postName, 'कनिष्ठ') !== false) {
+                } elseif (strpos($postName, 'clerk') !== false || strpos($postName, 'लिपीक') !== false) {
                     $category = 'clerk';
                 }
 
@@ -5686,7 +5705,14 @@ public function processVacacySinglePublish(){
                 }
             }
 
-            $summaries[$schoolLevel][] = $row;
+            // Class 12: add to BOTH arrays
+            if ($highestClass === 12) {
+                $summaries['secondary'][] = $row;
+                $summaries['higher_secondary'][] = $row;
+            } elseif ($highestClass <= 10) {
+                // Class 10 or below: Secondary only
+                $summaries['secondary'][] = $row;
+            }
         }
 
         $this->set('summaries', $summaries);
