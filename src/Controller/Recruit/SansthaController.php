@@ -57,6 +57,7 @@ class SansthaController extends AppController
             'processVacacyPublish',
             'getStaffadvertisementDetails',
             'processVacacySinglePublish',
+            'createMissingNonteachingVacantPosts',
             'postSummary'
         ]);
 
@@ -906,12 +907,189 @@ class SansthaController extends AppController
         return $this->redirect($redirectUrl);
     }
 
-    private function getSchoolPostStrength(string $schoolCode): array
+    public function createMissingNonteachingVacantPosts(): Response
+    {
+        $this->Authorization->skipAuthorization();
+        $this->request->allowMethod(['post']);
+
+        $schoolCodeInput = $this->request->getData('school_code');
+        $schoolCode = is_scalar($schoolCodeInput)
+            ? trim((string)$schoolCodeInput)
+            : '';
+        $academicYearInput = $this->request->getData('ac_year');
+        $academicYear = is_scalar($academicYearInput)
+            ? trim((string)$academicYearInput)
+            : '';
+
+        if ($schoolCode === '' || !ctype_digit($schoolCode)) {
+            return $this->advertisementJsonResponse([
+                'success' => false,
+                'message' => 'A valid school code is required.'
+            ], 400);
+        }
+
+        if ($academicYear !== '2025-26') {
+            return $this->advertisementJsonResponse([
+                'success' => false,
+                'message' => 'Vacant posts can currently be created for academic year 2025-26 only.'
+            ], 400);
+        }
+
+        $school = $this->fetchTable('Schools')->find()
+            ->select(['udise_code', 'school_name'])
+            ->where([
+                'udise_code' => $schoolCode,
+                'sanstha_code' => $this->username,
+            ])
+            ->first();
+
+        if (!$school) {
+            return $this->advertisementJsonResponse([
+                'success' => false,
+                'message' => 'The selected school does not belong to this Sanstha.'
+            ], 404);
+        }
+
+        $postStrength = $this->getSchoolPostStrength(
+            (string)$school->udise_code,
+            $academicYear,
+            'S'
+        );
+        $workingPostDetailsTable = $this->fetchTable('NonteachingWorkingPostDetails');
+        $workingPostDdo = $workingPostDetailsTable->find()
+            ->select(['ddo_code'])
+            ->where([
+                'school_udise_id' => (string)$school->udise_code,
+                'prefix' => 'S',
+                'ddo_code IS NOT' => null,
+            ])
+            ->orderBy(['ddo_code' => 'ASC'])
+            ->first();
+        $ddoCode = trim((string)($workingPostDdo->ddo_code ?? ''));
+
+        if ($ddoCode === '') {
+            $ddoMasterTable = TableRegistry::getTableLocator()->get('DdoMaster', [
+                'table' => 'ddo_master',
+                'className' => \Cake\ORM\Table::class,
+            ]);
+            $ddo = $ddoMasterTable->find()
+                ->select(['ddo_code'])
+                ->where(['school_udise_code' => (string)$school->udise_code])
+                ->first();
+            $ddoCode = trim((string)($ddo->ddo_code ?? ''));
+        }
+
+        $vacantMasterTable = $this->fetchTable('DdoVacantMaster');
+        $connection = $vacantMasterTable->getConnection();
+        try {
+            $createdCount = $connection->transactional(function () use (
+                $postStrength,
+                $vacantMasterTable,
+                $school,
+                $ddoCode
+            ): int {
+                $createdCount = 0;
+
+                foreach ($postStrength as $post) {
+                    $sanctionedCount = (int)($post['sanctioned_posts'] ?? 0);
+                    $workingCount = (int)($post['working_posts'] ?? 0);
+                    $vacantCount = max(0, $sanctionedCount - $workingCount);
+                    $sanctionedPostId = filter_var(
+                        $post['post_id'] ?? null,
+                        FILTER_VALIDATE_INT
+                    );
+
+                    if ($sanctionedPostId === false || $sanctionedPostId < 1) {
+                        throw new \UnexpectedValueException(
+                            'A synchronized post has an invalid post ID.'
+                        );
+                    }
+
+                    $existingPostCount = $vacantMasterTable->find()
+                        ->where([
+                            'school_udise_code' => (string)$school->udise_code,
+                            'OR' => [
+                                'sanch_post_id' => $sanctionedPostId,
+                                'post_id' => $sanctionedPostId,
+                            ],
+                        ])
+                        ->count();
+                    $postsToCreate = max(0, $vacantCount - $existingPostCount);
+
+                    for ($index = 0; $index < $postsToCreate; $index++) {
+                        do {
+                            $generatedPostId = random_int(100000000000, 999999999999);
+                            $postIdExists = $vacantMasterTable->find()
+                                ->select(['id'])
+                                ->where(['post_id' => $generatedPostId])
+                                ->first();
+                        } while ($postIdExists);
+
+                        $vacancy = $vacantMasterTable->newEntity([
+                            'school_udise_code' => (string)$school->udise_code,
+                            'post_id' => $generatedPostId,
+                            'sanch_post_id' => $sanctionedPostId,
+                            'post_name' => trim((string)($post['post_name'] ?? '')),
+                            'ddo_code' => $ddoCode !== '' ? $ddoCode : null,
+                            'pay_scale' => $post['salary'] ?? null,
+                            'prefix' => 'S',
+                        ]);
+                        $vacantMasterTable->saveOrFail(
+                            $vacancy,
+                            ['checkRules' => false]
+                        );
+                        $createdCount++;
+                    }
+                }
+
+                return $createdCount;
+            });
+        } catch (\Throwable $exception) {
+            $this->log(
+                'Failed to create automated non-teaching vacant posts: ' . $exception->getMessage(),
+                'error'
+            );
+
+            return $this->advertisementJsonResponse([
+                'success' => false,
+                'message' => 'Unable to create vacant posts. Please check the application logs.'
+            ], 500);
+        }
+
+        return $this->advertisementJsonResponse([
+            'success' => true,
+            'message' => 'Vacant posts were calculated and missing posts were created.',
+            'data' => [
+                'school_code' => (string)$school->udise_code,
+                'ac_year' => $academicYear,
+                'prefix' => 'S',
+                'created_post_count' => $createdCount,
+            ],
+        ]);
+    }
+
+    private function getSchoolPostStrength(
+        string $schoolCode,
+        string $academicYear = '2025-26',
+        ?string $prefix = null
+    ): array
     {
         $connection = ConnectionManager::get('default');
 
-        return $connection->execute(
-            '
+        $workingPrefixFilter = '';
+        $sanctionedPrefixFilter = '';
+        $parameters = [
+            'school_code' => $schoolCode,
+            'ac_year' => $academicYear,
+        ];
+        if ($prefix !== null) {
+            $workingPrefixFilter = 'AND d.prefix = :working_prefix';
+            $sanctionedPrefixFilter = 'AND n.prefix = :sanctioned_prefix';
+            $parameters['working_prefix'] = $prefix;
+            $parameters['sanctioned_prefix'] = $prefix;
+        }
+
+        $sql = '
                 WITH active_posts AS (
                     SELECT
                         post_type,
@@ -938,6 +1116,7 @@ class SansthaController extends AppController
                     FROM nonteaching_working_post_details d
                     INNER JOIN active_post_ids api ON api.post_id = d.post_id
                     WHERE d.school_udise_id = :school_code
+                    ' . $workingPrefixFilter . '
                     GROUP BY d.post_id
                 ),
                 sanctioned AS (
@@ -952,6 +1131,7 @@ class SansthaController extends AppController
                         AND pm.post_id = n.postid
                     WHERE n.schcd = :school_code
                         AND n.ac_year = :ac_year
+                        ' . $sanctionedPrefixFilter . '
                     GROUP BY n.postid
                 )
                 SELECT
@@ -963,12 +1143,9 @@ class SansthaController extends AppController
                 FROM sanctioned s
                 FULL OUTER JOIN working w ON w.post_id = s.post_id
                 ORDER BY post_name, post_id
-            ',
-            [
-                'school_code' => $schoolCode,
-                'ac_year' => '2025-26',
-            ]
-        )->fetchAll('assoc');
+            ';
+
+        return $connection->execute($sql, $parameters)->fetchAll('assoc');
     }
 
     
@@ -5472,11 +5649,12 @@ public function processVacacySinglePublish(){
 
         foreach ($schools as $school) {
             $highestClass = (int)($school->highest_class ?? 0);
-            $schoolLevel = $highestClass <= 10 ? 'secondary' : 'higher_secondary';
+            //$schoolLevel = $highestClass <= 10 ? 'secondary' : 'higher_secondary';
+            $schoolLevel = 'secondary';
 
-            if ($schoolLevel === 'higher_secondary' && $highestClass !== 12) {
+            /*if ($schoolLevel === 'higher_secondary' && $highestClass !== 12) {
                 continue;
-            }
+            }*/
 
             $row = [
                 'udise_code' => (string)$school->udise_code,

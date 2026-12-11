@@ -339,10 +339,10 @@ class SanchApiController extends AppController
         }
 
         $academicYear = trim((string)$this->request->getData('ac_year'));
-        if ($academicYear !== '2024-25') {
+        if (!in_array($academicYear, ['2024-25', '2025-26'], true)) {
             return $this->jsonResponse([
                 'success' => false,
-                'message' => 'Only academic year 2024-25 is supported for this sync.'
+                'message' => 'Only academic years 2024-25 and 2025-26 are supported for this sync.'
             ], 400);
         }
 

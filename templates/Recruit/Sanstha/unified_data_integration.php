@@ -228,10 +228,10 @@
             <i class="fa-solid fa-arrows-rotate"></i>
             <span>Sync All Non-Teaching Working Posts (P)</span>
         </button-->
-        <button type="button" class="data-sync-btn sync-nonteaching-working-post" data-prefix="S">
+        <!--button type="button" class="data-sync-btn sync-nonteaching-working-post" data-prefix="S">
             <i class="fa-solid fa-arrows-rotate"></i>
             <span>Sync All Non-Teaching Working Posts (S)</span>
-        </button>
+        </button-->
         <button type="button" class="data-sync-btn sync-nonteaching-working-post" data-prefix="HS">
             <i class="fa-solid fa-arrows-rotate"></i>
             <span>Sync All Non-Teaching Working Posts (HS)</span>
@@ -269,14 +269,21 @@
                             <i class="fa-solid fa-arrows-rotate"></i>
                             <span>SyncNow</span>
                         </button-->
-                        <button type="button" class="data-sync-btn sync-sanctioned-posts mt-3"
+                        <!--button type="button" class="data-sync-btn sync-sanctioned-posts mt-3"
                                 data-school-code="<?= h($s->udise_code) ?>"
                                 data-ac-year="2024-25"
                                 data-prefix="S">
                             <i class="fa-solid fa-arrows-rotate"></i>
                             <span>Sync Sanctioned Posts (2024-25)(S)</span>
-                        </button>
+                        </button-->
                         <span class="sync-sanctioned-post-message d-block mt-1" role="status" aria-live="polite"></span>
+                        <button type="button" class="data-sync-btn auto-sync-create-vacancies mt-3"
+                                data-school-code="<?= h($s->udise_code) ?>"
+                                data-ac-year="2025-26">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            <span>Auto Sync &amp; Create Vacant Posts (S)</span>
+                        </button>
+                        <span class="auto-sync-create-vacancies-message d-block mt-1" role="status" aria-live="polite"></span>
                         <?php if ((int)($s->highest_class ?? 0) === 12): ?>
                             <button type="button" class="data-sync-btn hsc-api-btn fetch-hsc-sanctioned-posts mt-3"
                                     data-school-code="<?= h($s->udise_code) ?>"
@@ -381,6 +388,86 @@
                 button.innerHTML = originalContent;
               }
             });
+          });
+
+          $('.auto-sync-create-vacancies').on('click', async function() {
+            const button = this;
+            const originalContent = button.innerHTML;
+            const schoolCode = button.getAttribute('data-school-code');
+            const academicYear = button.getAttribute('data-ac-year');
+            const cell = $(button).closest('td');
+            const message = cell.find('.auto-sync-create-vacancies-message');
+            const csrfToken = $('meta[name="csrfToken"]').attr('content');
+
+            async function postJson(url, payload) {
+              return $.ajax({
+                url: url,
+                type: 'POST',
+                contentType: 'application/json',
+                dataType: 'json',
+                headers: { 'X-CSRF-Token': csrfToken },
+                data: JSON.stringify(payload)
+              });
+            }
+
+            button.disabled = true;
+            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing working posts...';
+            message.text('').removeClass('text-danger text-success');
+
+            try {
+              const workingResponse = await postJson(
+                '<?= $this->Url->build([
+                  "prefix" => "Recruit",
+                  "controller" => "SansthaShalarth",
+                  "action" => "syncNonteachingWorkingPost"
+                ]); ?>',
+                { prefix: 'S' }
+              );
+              if (!workingResponse.success) {
+                throw new Error(workingResponse.message || 'Working-post sync failed.');
+              }
+
+              button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing sanctioned posts...';
+              const sanctionedResponse = await postJson(
+                '<?= $this->Url->build([
+                  "prefix" => "Recruit",
+                  "controller" => "SanchApi",
+                  "action" => "syncNonteachingSanctionedPosts"
+                ]); ?>',
+                { school_code: schoolCode, ac_year: academicYear }
+              );
+              if (!sanctionedResponse.success) {
+                throw new Error(sanctionedResponse.message || 'Sanctioned-post sync failed.');
+              }
+
+              button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating vacant posts...';
+              const createResponse = await postJson(
+                '<?= $this->Url->build([
+                  "prefix" => "Recruit",
+                  "controller" => "Sanstha",
+                  "action" => "createMissingNonteachingVacantPosts"
+                ]); ?>',
+                { school_code: schoolCode, ac_year: academicYear }
+              );
+              if (!createResponse.success) {
+                throw new Error(createResponse.message || 'Vacant-post creation failed.');
+              }
+
+              const createdCount = createResponse.data
+                ? createResponse.data.created_post_count
+                : 0;
+              message.text(
+                'Sync completed. Created ' + createdCount + ' vacant post(s).'
+              ).addClass('text-success');
+            } catch (error) {
+              const response = error.responseJSON || {};
+              message.text(
+                response.message || error.message || 'Automatic sync failed.'
+              ).addClass('text-danger');
+            } finally {
+              button.disabled = false;
+              button.innerHTML = originalContent;
+            }
           });
 
           $('.fetch-hsc-sanctioned-posts').on('click', function() {

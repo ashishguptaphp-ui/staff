@@ -111,6 +111,15 @@ return function (RouteBuilder $routes): void {
             );
 
             $routes->connect(
+                '/sanstha/create-missing-nonteaching-vacant-posts',
+                [
+                    'controller' => 'Sanstha',
+                    'action' => 'createMissingNonteachingVacantPosts',
+                ],
+                ['_method' => 'POST']
+            );
+
+            $routes->connect(
                 '/sanch-api/fetch-nonteaching-sanctioned-posts',
                 [
                     'controller' => 'SanchApi',
