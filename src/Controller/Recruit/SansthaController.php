@@ -5676,6 +5676,7 @@ public function processVacacySinglePublish(){
         $this->Authorization->skipAuthorization();
         $this->viewBuilder()->setLayout('recruit-sanstha');
 
+       $year = '2024-25';
        $schoolsTable = TableRegistry::getTableLocator()->get('Schools');
        $schools = $schoolsTable->find()
                     ->select(['udise_code', 'school_name', 'highest_class'])
@@ -5709,7 +5710,7 @@ public function processVacacySinglePublish(){
             $prefix = $highestClass === 12 ? 'HS' : 'S';
             foreach ($this->getSchoolPostStrength(
                 (string)$school->udise_code,
-                '2025-26',
+                $year,
                 $prefix
             ) as $post) {
 
@@ -5736,7 +5737,8 @@ public function processVacacySinglePublish(){
                 $summaries['secondary'][] = $this->buildSchoolPostSummaryRow(
                     $school,
                     $highestClass,
-                    'S'
+                    'S',
+                    $year
                 );
                 $summaries['higher_secondary'][] = $row;
                
@@ -5754,7 +5756,8 @@ public function processVacacySinglePublish(){
     private function buildSchoolPostSummaryRow(
         object $school,
         int $highestClass,
-        string $prefix
+        string $prefix,
+        $year
     ): array {
         $row = [
             'udise_code' => (string)$school->udise_code,
@@ -5766,7 +5769,7 @@ public function processVacacySinglePublish(){
 
         foreach ($this->getSchoolPostStrength(
             (string)$school->udise_code,
-            '2025-26',
+            $year,
             $prefix
         ) as $post) {
             $postName = mb_strtolower((string)($post['post_name'] ?? ''), 'UTF-8');

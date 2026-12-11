@@ -32,6 +32,7 @@ class SmsNotificationService
             'institution_code' => $data['institution_code'] ?? null,
             'institution_name' => $data['institution_name'] ?? null,
             'module_name' => $data['module_name'] ?? null,
+            'application_date' => $data['application_date'] ?? null,
         ]);
 
         if ($smsLog->hasErrors()) {
