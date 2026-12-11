@@ -22,6 +22,21 @@
             >
                 जाहिरात यादीकडे परत जा
             </a>
+
+
+            <a class="nav-link " href="<?= $this->Url->build(['prefix' => 'Recruit', 'controller' => 'DistrictClerk', 'action' => 'postAdvertisementAuditLogs']); ?>">
+              Advertisement Audit Logs
+            </a>
+         
+
+   
+            <a class="nav-link " href="<?= $this->Url->build(['prefix' => 'Recruit', 'controller' => 'DistrictClerk', 'action' => 'staffOnboardApplicationLogs']); ?>">
+              Staff Onboarding Logs
+            </a>
+     
+
+         
+         
         </div>
     </div>
 
@@ -33,6 +48,7 @@
                         <th>अ.क्र.</th>
                         <th>पद संकेतांक</th>
                         <th>पदाचे नाव</th>
+                        <th>prefix</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -65,6 +81,7 @@
                                 <td class="ps-4"><?= h(++$postIndex) ?></td>
                                 <td><?= h($vacancy->post_id) ?></td>
                                 <td><?= h($vacancy->post_name) ?></td>
+                                 <td><?= h($vacancy->prefix) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>

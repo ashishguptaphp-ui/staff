@@ -930,6 +930,7 @@ class DistrictClerkController extends AppController
                 'DdoVacantMaster.id',
                 'DdoVacantMaster.post_id',
                 'DdoVacantMaster.post_name',
+                'DdoVacantMaster.prefix',
                 'school_name' => 'Schools.school_name',
                 'udise_code' => 'Schools.udise_code',
             ])
@@ -970,6 +971,7 @@ class DistrictClerkController extends AppController
                 'DdoVacantMaster.id',
                 'DdoVacantMaster.post_id',
                 'DdoVacantMaster.post_name',
+                'DdoVacantMaster.prefix',
                 'school_name' => 'Schools.school_name',
                 'udise_code' => 'Schools.udise_code',
             ])
@@ -992,6 +994,86 @@ class DistrictClerkController extends AppController
             ->all();
 //not-available-vacant-posts
         $this->set('vacancies', $vacancies);
+    }
+
+    public function postAdvertisementAuditLogs()
+    {
+        $this->Authorization->skipAuthorization();
+        $this->viewBuilder()->setLayout('recruit-district-clerk');
+
+        $districtSansthaCodes = $this->fetchTable('Sansthas')->find()
+            ->select(['code'])
+            ->where(['district_code' => (int)$this->dcode]);
+
+        $districtAdvertisementIds = $this->fetchTable('PostAdvertisement')->find()
+            ->select(['id'])
+            ->where(['institution_code IN' => $districtSansthaCodes]);
+
+        $auditLogs = $this->fetchTable('PostAdvertisementAuditLogs')->find()
+            ->where(['post_advertisement_id IN' => $districtAdvertisementIds])
+            ->order([
+                'created_at' => 'DESC',
+                'id' => 'DESC',
+            ])
+            ->all();
+
+        $this->set('auditLogs', $auditLogs);
+    }
+
+    public function staffOnboardApplicationLogs()
+    {
+        $this->Authorization->skipAuthorization();
+        $this->viewBuilder()->setLayout('recruit-district-clerk');
+
+        $districtSansthaCodes = $this->fetchTable('Sansthas')->find()
+            ->select(['code'])
+            ->where(['district_code' => (int)$this->dcode]);
+        $appointmentsTable = $this->fetchTable('StaffOnboardingAppointments');
+
+        $advertisementApplicationIds = $appointmentsTable->find()
+            ->select(['StaffOnboardingAppointments.id'])
+            ->innerJoin(
+                ['PostAdvertisementVacancies' => 'post_advertisement_vacancies'],
+                'CAST(StaffOnboardingAppointments.staff_id AS TEXT) = ' .
+                    'CAST(PostAdvertisementVacancies.id AS TEXT)'
+            )
+            ->innerJoin(
+                ['PostAdvertisement' => 'post_advertisement'],
+                'PostAdvertisement.id = PostAdvertisementVacancies.post_advertisement_id'
+            )
+            ->where([
+                'PostAdvertisement.institution_code IN' => $districtSansthaCodes,
+            ]);
+
+        $directApplicationIds = $appointmentsTable->find()
+            ->select(['StaffOnboardingAppointments.id'])
+            ->innerJoin(
+                ['DdoVacantMaster' => 'ddo_vacant_master'],
+                'CAST(StaffOnboardingAppointments.staff_id AS TEXT) = ' .
+                    'CAST(DdoVacantMaster.id AS TEXT)'
+            )
+            ->innerJoin(
+                ['Schools' => 'schools'],
+                'CAST(Schools.udise_code AS VARCHAR) = DdoVacantMaster.school_udise_code'
+            )
+            ->where([
+                'Schools.sanstha_code IN' => $districtSansthaCodes,
+            ]);
+
+        $applicationLogs = $this->fetchTable('StaffOnboardApplicationLogs')->find()
+            ->where([
+                'OR' => [
+                    ['app_id IN' => $advertisementApplicationIds],
+                    ['app_id IN' => $directApplicationIds],
+                ],
+            ])
+            ->order([
+                'created_at' => 'DESC',
+                'id' => 'DESC',
+            ])
+            ->all();
+
+        $this->set('applicationLogs', $applicationLogs);
     }
 
     public function sansthaSchoolApplications()

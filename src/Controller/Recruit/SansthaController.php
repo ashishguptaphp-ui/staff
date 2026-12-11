@@ -1095,6 +1095,13 @@ class SansthaController extends AppController
         ?string $prefix = null
     ): array
     {
+        Log::debug(sprintf(
+            'getSchoolPostStrength called for school %s, year %s, prefix %s.',
+            $schoolCode,
+            $academicYear,
+            $prefix ?? 'all'
+        ));
+
         $connection = ConnectionManager::get('default');
 
         $workingPrefixFilter = '';
@@ -1166,7 +1173,19 @@ class SansthaController extends AppController
                 ORDER BY post_name, post_id
             ';
 
-        return $connection->execute($sql, $parameters)->fetchAll('assoc');
+            Log::debug('===== getSchoolPostStrength SQL QUERY =====');
+            Log::debug($sql);
+
+            // Log SQL parameters
+            Log::debug('SQL Parameters: ' . json_encode($parameters));
+
+            // Execute query
+            $result = $connection->execute($sql, $parameters)->fetchAll('assoc');
+
+            // Log query result
+            Log::debug('SQL Result: ' . json_encode($result, JSON_UNESCAPED_UNICODE));
+
+            return $result;
     }
 
     
@@ -5668,6 +5687,8 @@ public function processVacacySinglePublish(){
                     ])
                     ->all();
 
+        Log::debug('postSummary loaded ' . $schools->count() . ' schools.');
+
         $summaries = [
             'secondary' => [],
             'higher_secondary' => []
@@ -5685,7 +5706,12 @@ public function processVacacySinglePublish(){
                 'working' => ['lab' => 0, 'lib' => 0, 'clerk' => 0]
             ];
 
-            foreach ($this->getSchoolPostStrength((string)$school->udise_code) as $post) {
+            $prefix = $highestClass === 12 ? 'HS' : 'S';
+            foreach ($this->getSchoolPostStrength(
+                (string)$school->udise_code,
+                '2025-26',
+                $prefix
+            ) as $post) {
 
                 $postName = mb_strtolower((string)($post['post_name'] ?? ''), 'UTF-8');
 
@@ -5707,8 +5733,14 @@ public function processVacacySinglePublish(){
 
             // Class 12: add to BOTH arrays
             if ($highestClass === 12) {
-                $summaries['secondary'][] = $row;
+                $summaries['secondary'][] = $this->buildSchoolPostSummaryRow(
+                    $school,
+                    $highestClass,
+                    'S'
+                );
                 $summaries['higher_secondary'][] = $row;
+               
+                
             } elseif ($highestClass <= 10) {
                 // Class 10 or below: Secondary only
                 $summaries['secondary'][] = $row;
@@ -5717,6 +5749,44 @@ public function processVacacySinglePublish(){
 
         $this->set('summaries', $summaries);
         $this->set('academicYear', '2025-26');
+    }
+
+    private function buildSchoolPostSummaryRow(
+        object $school,
+        int $highestClass,
+        string $prefix
+    ): array {
+        $row = [
+            'udise_code' => (string)$school->udise_code,
+            'school_name' => $school->school_name,
+            'highest_class' => $highestClass,
+            'sanctioned' => ['lab' => 0, 'lib' => 0, 'clerk' => 0],
+            'working' => ['lab' => 0, 'lib' => 0, 'clerk' => 0]
+        ];
+
+        foreach ($this->getSchoolPostStrength(
+            (string)$school->udise_code,
+            '2025-26',
+            $prefix
+        ) as $post) {
+            $postName = mb_strtolower((string)($post['post_name'] ?? ''), 'UTF-8');
+            $category = null;
+
+            if (strpos($postName, 'lab') !== false || strpos($postName, 'प्रयोगशाला') !== false) {
+                $category = 'lab';
+            } elseif (strpos($postName, 'lib') !== false || strpos($postName, 'ग्रंथ') !== false) {
+                $category = 'lib';
+            } elseif (strpos($postName, 'clerk') !== false || strpos($postName, 'लिपીક') !== false) {
+                $category = 'clerk';
+            }
+
+            if ($category !== null) {
+                $row['sanctioned'][$category] += (int)($post['sanctioned_posts'] ?? 0);
+                $row['working'][$category] += (int)($post['working_posts'] ?? 0);
+            }
+        }
+
+        return $row;
     }
 
   }

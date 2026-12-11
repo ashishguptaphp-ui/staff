@@ -33,6 +33,7 @@
                         <th>अ.क्र.</th>
                         <th>पद संकेतांक</th>
                         <th>पदाचे नाव</th>
+                         <th>Prefix</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -65,6 +66,7 @@
                                 <td class="ps-4"><?= h(++$postIndex) ?></td>
                                 <td><?= h($vacancy->post_id) ?></td>
                                 <td><?= h($vacancy->post_name) ?></td>
+                                <td><?= h($vacancy->prefix) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
