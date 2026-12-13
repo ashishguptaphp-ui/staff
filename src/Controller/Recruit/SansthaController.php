@@ -58,7 +58,8 @@ class SansthaController extends AppController
             'getStaffadvertisementDetails',
             'processVacacySinglePublish',
             'createMissingNonteachingVacantPosts',
-            'postSummary'
+            'postSummary',
+            'unifiedDataIntegrationSync',
         ]);
 
         $user = $this->request->getAttribute('identity');
@@ -513,6 +514,20 @@ class SansthaController extends AppController
 
     }
     public function unifiedDataIntegration()
+    {                
+        $this->Authorization->skipAuthorization();
+        $this->viewBuilder()->setLayout('recruit-sanstha');
+
+        $schoolsTable = TableRegistry::getTableLocator()->get('Schools');
+
+        $schools = $schoolsTable->find()->where(['sanstha_code' => $this->username])
+            ->distinct(['udise_code'])
+            ->all();
+
+        $this->set('schools', $schools);
+    }
+
+    public function unifiedDataIntegrationSync()
     {                
         $this->Authorization->skipAuthorization();
         $this->viewBuilder()->setLayout('recruit-sanstha');
@@ -2643,6 +2658,7 @@ if ($courtorderDate) {
         }
 
         $expectedUploads = [
+            'advApprovelFile:' => ['document_type' => 'advApprovelFile', 'udise_code' => null],
             'resolutionFile:' => ['document_type' => 'resolutionFile', 'udise_code' => null],
             'CADetailsFile:' => ['document_type' => 'CADetailsFile', 'udise_code' => null],
         ];
@@ -2924,7 +2940,7 @@ if ($courtorderDate) {
 
                 $smsService = new SmsNotificationService();
                 $result = $smsService->logSms($dataSMSLog);
-                //$this->sendSmsNotificationSave($application->id,$result['id'],'advertisement');
+                $this->sendSmsNotificationSave($application->id,$result['id'],'advertisement');
                 
 
                 if ($result['success']) {
@@ -4936,7 +4952,6 @@ foreach ($recipients as $recipient) {
     }
 
     try {
-        $mobileNumber = '8180052585';
         $result = $smsService->sendUnicodeSms(
             $mobileNumber,
             $message,
@@ -5226,7 +5241,6 @@ foreach ($recipients as $recipient) {
     }
 
     try {
-        $mobileNumber = '8180052585';
         $result = $smsService->sendUnicodeSms(
             $mobileNumber,
             $message,

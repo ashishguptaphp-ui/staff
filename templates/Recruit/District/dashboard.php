@@ -202,247 +202,41 @@
 </style>
 
 
-<?php 
-if(isset($staffsType['full'][1]) && ($staffsType['full'][1] >0)){
-  $full_1 = $staffsType['full'][1];
-}else{
-  $full_1 = 0;
-}
-if(isset($staffsType['full'][2]) && ($staffsType['full'][2] >0)){
-  $full_2 = $staffsType['full'][2];
-}else{
-  $full_2 = 0;
-}
-
-$full_t = $full_1 + $full_2;
-
-if(isset($staffsType['part'][1]) && ($staffsType['part'][1] >0)){
-  $part_1 = $staffsType['part'][1];
-}else{
-  $part_1 = 0;
-}
-if(isset($staffsType['part'][2]) && ($staffsType['part'][2] >0)){
-  $part_2 = $staffsType['part'][2];
-}else{
-  $part_2 = 0;
-}
-
-$part_t = $part_1 + $part_2;
-
-if(isset($staffsType['self'][1]) && ($staffsType['self'][1] >0)){
-  $self_1 = $staffsType['self'][1];
-}else{
-  $self_1 = 0;
-}
-if(isset($staffsType['self'][2]) && ($staffsType['self'][2] >0)){
-  $self_2 = $staffsType['self'][2];
-}else{
-  $self_2 = 0;
-}
-
-$self_t = $self_1 + $self_2;
-
-$t_1 = $full_1 + $part_1 + $self_1;
-$t_2 = $full_2 + $part_2 + $self_2;
-$t_t = $t_1 + $t_2;
-
-$us_p_1 = $us_p_2 = $us_in_1 = $us_in_2 = $us_rfc_1 = $us_rfc_2 = $us_ac_1 = $us_ac_2 = $us_rc_1 = $us_rc_2 = $us_ab_1 = $us_ab_2 = $us_rb_1 = $us_rb_2 = $us_c_1 = $us_c_2 = $us_r_1 = $us_r_2 = '-';
-$us_p_t=$us_in_t=$us_rfc_t=$us_ac_t=$us_rc_t=$us_ab_t=$us_rb_t=$us_c_t=$us_r_t=$us_1_t=$us_2_t=$us_t_t=0;
-
-
-if(isset($updateStatus['pending'][1]) && $updateStatus['pending'][1] > 0){
-  $us_p_1 = $updateStatus['pending'][1];
-  $us_p_t += $us_p_1;
-  $us_1_t += $us_p_1;
-}
-if(isset($updateStatus['pending'][2]) && $updateStatus['pending'][2] > 0){
-  $us_p_2 = $updateStatus['pending'][2];
-  $us_p_t += $us_p_2;
-  $us_2_t += $us_p_2;
-}
-
-if($us_p_t <= 0){
-  $us_p_t = '-';
-}
-
-if(isset($updateStatus['in_progress'][1]) && $updateStatus['in_progress'][1] > 0){
-  $us_in_1 = $updateStatus['in_progress'][1];
-  $us_in_t += $us_in_1;
-  $us_1_t += $us_in_1;
-}
-if(isset($updateStatus['in_progress'][2]) && $updateStatus['in_progress'][2] > 0){
-  $us_in_2 = $updateStatus['in_progress'][2];
-  $us_in_t += $us_in_2;
-  $us_2_t += $us_in_2;
-}
-
-if($us_in_t <= 0){
-  $us_in_t = '-';
-}
-
-if(isset($updateStatus['ready_for_cluster'][1]) && $updateStatus['ready_for_cluster'][1] > 0){
-  $us_rfc_1 = $updateStatus['ready_for_cluster'][1];
-  $us_rfc_t += $us_rfc_1;
-  $us_1_t += $us_rfc_1;
-}
-if(isset($updateStatus['ready_for_cluster'][2]) && $updateStatus['ready_for_cluster'][2] > 0){
-  $us_rfc_2 = $updateStatus['ready_for_cluster'][2];
-  $us_rfc_t += $us_rfc_2;
-  $us_2_t += $us_rfc_2;
-}
-
-if($us_rfc_t <= 0){
-  $us_rfc_t = '-';
-}
-
-if(isset($updateStatus['approved_by_cluster'][1]) && $updateStatus['approved_by_cluster'][1] > 0){
-  $us_ac_1 = $updateStatus['approved_by_cluster'][1];
-  $us_ac_t += $us_ac_1;
-  $us_1_t += $us_ac_1;
-}
-if(isset($updateStatus['approved_by_cluster'][2]) && $updateStatus['approved_by_cluster'][2] > 0){
-  $us_ac_2 = $updateStatus['approved_by_cluster'][2];
-  $us_ac_t += $us_ac_2;
-  $us_2_t += $us_ac_2;
-}
-
-if($us_ac_t <= 0){
-  $us_ac_t = '-';
-}
-
-
-if(isset($updateStatus['rejected_by_cluster'][1]) && $updateStatus['rejected_by_cluster'][1] > 0){
-  $us_rc_1 = $updateStatus['rejected_by_cluster'][1];
-  $us_rc_t += $us_rc_1;
-  $us_1_t += $us_rc_1;
-}
-if(isset($updateStatus['rejected_by_cluster'][2]) && $updateStatus['rejected_by_cluster'][2] > 0){
-  $us_rc_2 = $updateStatus['rejected_by_cluster'][2];
-  $us_rc_t += $us_rc_2;
-  $us_2_t += $us_rc_2;
-}
-
-if($us_rc_t <= 0){
-  $us_rc_t = '-';
-}
-
-
-if(isset($updateStatus['approved_by_block'][1]) && $updateStatus['approved_by_block'][1] > 0){
-  $us_ab_1 = $updateStatus['approved_by_block'][1];
-  $us_ab_t += $us_ab_1;
-  $us_1_t += $us_ab_1;
-}
-if(isset($updateStatus['approved_by_block'][2]) && $updateStatus['approved_by_block'][2] > 0){
-  $us_ab_2 = $updateStatus['approved_by_block'][2];
-  $us_ab_t += $us_ab_2;
-  $us_2_t += $us_ab_2;
-}
-
-if($us_ab_t <= 0){
-  $us_ab_t = '-';
-}
-
-
-if(isset($updateStatus['rejected_by_block'][1]) && $updateStatus['rejected_by_block'][1] > 0){
-  $us_rb_1 = $updateStatus['rejected_by_block'][1];
-  $us_rb_t += $us_rb_1;
-  $us_1_t += $us_rb_1;
-}
-if(isset($updateStatus['rejected_by_block'][2]) && $updateStatus['rejected_by_block'][2] > 0){
-  $us_rb_2 = $updateStatus['rejected_by_block'][2];
-  $us_rb_t += $us_rb_2;
-  $us_2_t += $us_rb_2;
-}
-
-if($us_rb_t <= 0){
-  $us_rb_t = '-';
-}
-
-
-if(isset($updateStatus['completed'][1]) && $updateStatus['completed'][1] > 0){
-  $us_c_1 = $updateStatus['completed'][1];
-  $us_c_t += $us_c_1;
-  $us_1_t += $us_c_1;
-}
-if(isset($updateStatus['completed'][2]) && $updateStatus['completed'][2] > 0){
-  $us_c_2 = $updateStatus['completed'][2];
-  $us_c_t += $us_c_2;
-  $us_2_t += $us_c_2;
-}
-
-if($us_c_t <= 0){
-  $us_c_t = '-';
-}
-
-
-if(isset($updateStatus['rejected'][1]) && $updateStatus['rejected'][1] > 0){
-  $us_r_1 = $updateStatus['rejected'][1];
-  $us_r_t += $us_r_1;
-  $us_1_t += $us_r_1;
-}
-if(isset($updateStatus['rejected'][2]) && $updateStatus['rejected'][2] > 0){
-  $us_r_2 = $updateStatus['rejected'][2];
-  $us_r_t += $us_r_2;
-  $us_2_t += $us_r_2;
-}
-
-if($us_r_t <= 0){
-  $us_r_t = '-';
-}
-
- 
-
-
-if($us_1_t <= 0){
-  $us_1_t = '-';
-}else{
-  $us_t_t +=  $us_1_t;
-}
-
-if($us_2_t <= 0){
-  $us_2_t = '-';
-}else{
-  $us_t_t +=  $us_2_t;
-}
-
-
-   
-?>
 
 
       <div class="dashboard">
 
           <div class="card">
             <div class="info">
-              <div class="title"><span class="icon schools">📄</span> Total Applications</div>
+              <div class="title"><span class="icon schools">📄</span> एकूण जाहिराती</div>
               <div class="value"><?= h($advertisementStatusCounts['total'] ?? 0) ?></div>
             </div>
           </div>
 
           <div class="card">
             <div class="info">
-              <div class="title"><span class="icon ngtog">⏳</span> Pending Approval</div>
+              <div class="title"><span class="icon ngtog">⏳</span> प्रलंबित जाहिराती</div>
               <div class="value"><?= h($advertisementStatusCounts['pending'] ?? 0) ?></div>
             </div>
           </div>
 
           <div class="card">
             <div class="info">
-              <div class="title"><span class="icon staffs">✅</span> Approved</div>
+              <div class="title"><span class="icon staffs">✅</span> मंजूर जाहिराती</div>
               <div class="value"><?= h($advertisementStatusCounts['approved'] ?? 0) ?></div>
             </div>
           </div>
 
           <div class="card">
             <div class="info">
-              <div class="title"><span class="icon ngtog">❌</span> Rejected</div>
+              <div class="title"><span class="icon ngtog">❌</span> नामंजूर जाहिराती</div>
               <div class="value"><?= h($advertisementStatusCounts['rejected'] ?? 0) ?></div>
             </div>
           </div>
 
           <div class="card">
             <div class="info">
-              <div class="title"><span class="icon staffs">🔄</span> Resubmission Required</div>
+              <div class="title"><span class="icon staffs">🔄</span> पुनर्सादरीकरणासाठी आवश्यक जाहिराती</div>
               <div class="value"><?= h($advertisementStatusCounts['resubmission'] ?? 0) ?></div>
             </div>
           </div>

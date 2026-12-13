@@ -402,35 +402,35 @@ if($us_2_t <= 0){
 
        <div class="card">
             <div class="info">
-              <div class="title"><span class="icon schools">📄</span> Total Applications</div>
+              <div class="title"><span class="icon schools">📄</span> एकूण जाहिराती</div>
               <div class="value"><?= h($advertisementStatusCounts['total'] ?? 0) ?></div>
             </div>
           </div>
 
           <div class="card">
             <div class="info">
-              <div class="title"><span class="icon ngtog">⏳</span> Pending Approval</div>
+              <div class="title"><span class="icon ngtog">⏳</span> प्रलंबित जाहिराती</div>
               <div class="value"><?= h($advertisementStatusCounts['pending'] ?? 0) ?></div>
             </div>
           </div>
 
           <div class="card">
             <div class="info">
-              <div class="title"><span class="icon staffs">✅</span> Approved</div>
+              <div class="title"><span class="icon staffs">✅</span> मंजूर जाहिराती</div>
               <div class="value"><?= h($advertisementStatusCounts['approved'] ?? 0) ?></div>
             </div>
           </div>
 
           <div class="card">
             <div class="info">
-              <div class="title"><span class="icon ngtog">❌</span> Rejected</div>
+              <div class="title"><span class="icon ngtog">❌</span> नामंजूर जाहिराती</div>
               <div class="value"><?= h($advertisementStatusCounts['rejected'] ?? 0) ?></div>
             </div>
           </div>
 
           <div class="card">
             <div class="info">
-              <div class="title"><span class="icon staffs">🔄</span> Resubmission Required</div>
+              <div class="title"><span class="icon staffs">🔄</span>पुनर्सादरीकरणासाठी आवश्यक जाहिराती</div>
               <div class="value"><?= h($advertisementStatusCounts['resubmission'] ?? 0) ?></div>
             </div>
           </div>

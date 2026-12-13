@@ -152,7 +152,8 @@ class DistrictSuperintendentController extends AppController
                 'Sansthas.code = PostAdvertisement.institution_code'
             )
             ->where([
-               'PostAdvertisement.institution_code IN' => $districtSansthaCodes
+            		'PostAdvertisement.is_direct_approved' => 0,		
+                    'PostAdvertisement.institution_code IN' => $districtSansthaCodes
             ])
             ->group(['PostAdvertisement.status'])
             ->all();
@@ -1322,6 +1323,19 @@ class DistrictSuperintendentController extends AppController
             ->select(['code'])
             ->where(['district_code' => (int)$this->dcode]);
 
+$soaSubquery = $this->fetchTable('StaffOnboardingAppointments')
+    ->find()
+    ->select([
+        'id' => 'StaffOnboardingAppointments.id',
+        'staff_id' => 'StaffOnboardingAppointments.staff_id',
+        'status' => 'StaffOnboardingAppointments.status',
+    ])
+    ->distinct(['StaffOnboardingAppointments.staff_id'])
+    ->order([
+        'StaffOnboardingAppointments.staff_id' => 'ASC',
+        'StaffOnboardingAppointments.id' => 'DESC'
+    ]);
+    
         $ng2g = $postAdvertisementVacanciesTable->find()
             ->select([
                 'id' => 'PostAdvertisementVacancies.id',
@@ -1339,8 +1353,8 @@ class DistrictSuperintendentController extends AppController
                 END'
             ])
             ->leftJoin(
-                ['SOA' => 'staff_onboarding_appointments'],
-                'CAST(SOA.staff_id AS TEXT) = CAST(PostAdvertisementVacancies.id AS TEXT)'
+                  ['SOA' => $soaSubquery],
+       			  'CAST(SOA.staff_id AS TEXT) = CAST(PostAdvertisementVacancies.id AS TEXT)'
             )
             ->innerJoin(
                 ['PostAdvertisement' => 'post_advertisement'],

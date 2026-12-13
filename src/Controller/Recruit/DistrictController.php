@@ -198,40 +198,85 @@ class DistrictController extends AppController
     }
 
     public function dashboard()
-    {                
+    {
         $this->Authorization->skipAuthorization();
         $this->viewBuilder()->setLayout('recruit-district');
 
-      /*  $schoolsTable = TableRegistry::getTableLocator()->get('Schools');
+        $postAdvertisementTable = $this->fetchTable('PostAdvertisement');
+        $sansthasTable = $this->fetchTable('Sansthas');
 
-        //$schools = $schoolsTable->find()->where(['cluster_code' => $this->username])->all();
+        $advertisementStatusCounts = [
+            'total' => 0,
+            'pending' => 0,
+            'approved' => 0,
+            'rejected' => 0,
+            'resubmission' => 0
+        ];
 
-        $schools = $schoolsTable->find()
-                ->join([
-                    'Clusters' => [
-                        'table' => 'clusters',
-                        'type' => 'INNER',
-                        'conditions' => 'Clusters.code = Schools.cluster_code'
-                    ],
-                    'Blocks' => [
-                        'table' => 'blocks',
-                        'type' => 'INNER',
-                        'conditions' => 'Blocks.code = Clusters.block_code::int'
-                    ]
-                ])
-                ->where([
-                    'Blocks.district_code' => (int) $this->dcode
-                ])
-                ->all();
+        // Get all Sanstha codes belonging to this district
+        $districtSansthaCodes = $sansthasTable->find()
+            ->select(['code'])
+            ->where([
+                'district_code' => (int)$this->dcode
+            ]);
 
-      
-        $totalSchools = $schools->count();
-        // Schools with school_close = 'NO'
-        $openSchools = $schools->filter(function ($school) {
-            return $school->school_close === 'NO';
-        })->count();
-        $closeSchools = $totalSchools - $openSchools; 
-        */
+        // Get advertisement counts grouped by status
+        $advertisementStatusRows = $postAdvertisementTable->find()
+            ->select([
+                'status' => 'PostAdvertisement.status',
+                'count' => $postAdvertisementTable->find()
+                    ->func()
+                    ->count('PostAdvertisement.id')
+            ])
+            ->where([
+            	'PostAdvertisement.is_direct_approved' => 0,		
+                'PostAdvertisement.institution_code IN' => $districtSansthaCodes
+            ])
+            ->group([
+                'PostAdvertisement.status'
+            ])
+            ->enableHydration(false)
+            ->all()
+            ->toArray();
+//echo "<pre>";print_r($advertisementStatusRows);exit;
+        // Calculate dashboard counts
+        foreach ($advertisementStatusRows as $statusRow) {
+
+            $status = $statusRow['status'];
+            $count = (int)$statusRow['count'];
+
+            // Total advertisements
+            $advertisementStatusCounts['total'] += $count;
+
+            switch ($status) {
+
+                case 'pending':
+                    $advertisementStatusCounts['pending'] += $count;
+                    break;
+
+                case 'approved':
+                    $advertisementStatusCounts['approved'] += $count;
+                    break;
+
+                case 'rejected':
+                    $advertisementStatusCounts['rejected'] += $count;
+                    break;
+
+                case 'send_back_correction':
+                case 'resubmission_required':
+                    $advertisementStatusCounts['resubmission'] += $count;
+                    break;
+            }
+        }
+
+        $this->set('cluster_code', $this->username);
+        $this->set('advertisementStatusCounts', $advertisementStatusCounts);
+    }
+
+    public function dashboard_backup()
+    {                
+        $this->Authorization->skipAuthorization();
+        $this->viewBuilder()->setLayout('recruit-district');
 
         $postAdvertisementTable = $this->fetchTable('PostAdvertisement');
         $advertisementStatusCounts = [
@@ -249,15 +294,17 @@ class DistrictController extends AppController
         $advertisementStatusRows = $postAdvertisementTable->find()
             ->select([
                 'status' => 'PostAdvertisement.status',
-                'count' => $postAdvertisementTable->find()->func()->count('PostAdvertisement.id')
+                'count' => $postAdvertisementTable->find()->func()->count('*')
             ])
             ->where([
                 'PostAdvertisement.institution_code IN' => $districtSansthaCodes
             ])
             ->group(['PostAdvertisement.status'])
-            ->all();
+             ->enableHydration(false)
+            ->all()
+            ->toArray();
 
-   
+   //echo "<pre>";print_r($advertisementStatusRows);exit;
 
         foreach ($advertisementStatusRows as $statusRow) {
             $count = (int)$statusRow->count;
@@ -274,159 +321,7 @@ class DistrictController extends AppController
             }
         }
 
-        /*$staffTransfersTable = TableRegistry::getTableLocator()->get('StaffTransfers');
-        
-
-        $ng2gCount = $staffTransfersTable->find()
-                ->select(['StaffTransfers.id'])
-                 ->join([
-                    'Schools' => [
-                        'table' => 'schools',
-                        'type' => 'INNER',
-                        'conditions' => 'StaffTransfers.udise_number = Schools.udise_code'
-                    ],
-                    'Clusters' => [
-                        'table' => 'clusters',
-                        'type' => 'INNER',
-                        'conditions' => 'Clusters.code = Schools.cluster_code'
-                    ],
-                    'Blocks' => [
-                        'table' => 'blocks',
-                        'type' => 'INNER',
-                        'conditions' => 'Blocks.code = Clusters.block_code::int'
-                    ]
-                    
-                ])     
-                ->where([
-                    'StaffTransfers.status IN' => $this->statuses,
-                    'StaffTransfers.stage1_fwd_to' => $this->Jurisdiction,
-                    'StaffTransfers.stage1_fwd_to_target' => (int) $this->dcode
-                ])                
-            ->count();
-
-        */
-        
-               
-                
-        /*$postWorkingTable = $this->fetchTable('PostWorking');
-
-        $im_ng2gCount = $postWorkingTable->find()
-                ->select(['transfer_id' => 'snt.id'])
-                ->enableAutoFields(true)
-
-            ->innerJoin(
-                ['Schools' => 'schools'],
-                'Schools.udise_code = PostWorking.udise_code'
-            )
-            ->leftJoin(
-                ['am' => 'aid_master'],
-                ['am.id = PostWorking.aid_id']
-            )
-            ->leftJoin(
-                ['p' => 'posts'],
-                [
-                    'p.code = PostWorking.post_id',
-                    'p.staff_type = PostWorking.post_type'
-                ]
-            )
-            ->leftJoin(
-                ['snt' => 'staff_ng2g_transfers'],
-                ['snt.post_working_id = PostWorking.id']
-            )
-            ->where([
-                'snt.status' => 'individual_order_eo_pending',
-                'snt.fwd_to' => 1,
-                'snt.fwd_to_target' => (int) $this->dcode,
-               // 'PostWorking.ac_year' => $acYear,
-                'PostWorking.aid_id IN' => [2,3,4,5,6]
-            ])
-
-            ->order([
-                'PostWorking.date_of_joining' => 'ASC'
-            ])
-            ->count();
-            */
-
-        /* 
-        $staffsTable = TableRegistry::getTableLocator()->get('Staffs');
-
-        $query = $staffsTable->find()
-            ->select([
-                'current_post_aid_type',
-                'emp_type',
-                'count' => $staffsTable->find()->func()->count('*')
-            ])
-            ->join([
-                'Schools' => [
-                    'table' => 'schools',
-                    'type' => 'INNER',
-                    'conditions' => 'Schools.udise_code = Staffs.udise_code'
-                ],
-                 'Sansthas' => [
-                    'table' => 'sansthas',
-                    'type' => 'INNER',
-                    'conditions' => 'Sansthas.code = Schools.sanstha_code'
-                ]
-            ])
-            ->where(['schools.sanstha_code' => $this->username])
-            ->group([
-                'current_post_aid_type',
-                'emp_type'
-            ]);
-           
-        $result = [];
-
-        foreach ($query as $row) {
-            $adType = 'self';
-            if('100%_AIDED' == $row->current_post_aid_type){
-                $adType = 'full';
-            }else if('PARTIALLY AIDED' == $row->current_post_aid_type){
-                $adType = 'part';
-            }
-            $result[$adType][$row->emp_type] = $row->count;
-        }
-
-
-        
-        //pending','in_progress','completed
-        //$updateStatus = array('p' => array('t'=>0,'n'=>0,'s'=>0),'i' => array('t'=>0,'n'=>0,'s'=>0),'c' => array('t'=>0,'n'=>0,'s'=>0));
-
-        $onboard = $staffsTable->find()
-            ->select([                
-                'staff_update_status','emp_type',
-                'count' => $staffsTable->find()->func()->count('*')
-            ])
-            ->join([
-                'Schools' => [
-                    'table' => 'schools',
-                    'type' => 'INNER',
-                    'conditions' => 'Schools.udise_code = Staffs.udise_code'
-                ],
-                 'Sansthas' => [
-                    'table' => 'sansthas',
-                    'type' => 'INNER',
-                    'conditions' => 'Sansthas.code = Schools.sanstha_code'
-                ]
-            ])
-           ->where(['schools.sanstha_code' => $this->username])     
-            ->group(['staff_update_status','emp_type']);
-
-            
-
-        
-        foreach ($onboard as $row) {
-            $updateStatus[$row->staff_update_status][$row->emp_type] =  $row->count;           
-        }*/
-        
-        
-       // pending
-       //  $sanchPostSanctionWorkingTable = TableRegistry::getTableLocator()->get('SanchPostSanctionWorking');
-
-       /* echo "<pre>";
-        print_r($updateStatus);
-        exit;*/
-
-       
+          
 
         $this->set('cluster_code', $this->username);
         //$this->set('schools', $schools);

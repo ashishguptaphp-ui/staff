@@ -202,10 +202,10 @@
                                     </tr>
                                     <tr>
                                         <th>Lab Assistant</th>
-                                        <th>Library Assistant</th>
+                                        <th>Librarian</th>
                                         <th>Jr. Clerk</th>
                                         <th>Lab Assistant</th>
-                                        <th>Library Assistant</th>
+                                        <th>Librarian </th>
                                         <th>Jr. Clerk</th>
                                         <th>Lab Assistant</th>
                                         <th>Library Assistant</th>
