@@ -132,14 +132,33 @@
 
 <main class="container-fluid py-4 post-summary-page">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-        <!--div>
-            <h1 class="h5 mb-1">Sansthas - Post Summary</h1>
-            <p class="text-secondary mb-0">Lab, library and junior clerk post position.</p>
-        </div-->
-        <!--button type="button" class="btn btn-outline-primary" onclick="window.print()">
-            <i class="fa-solid fa-print me-1"></i> Print
-        </button-->
+        <form method="get" action="<?= $this->Url->build([
+            'prefix' => 'Recruit',
+            'controller' => 'Sanstha',
+            'action' => 'postSummary'
+        ]) ?>" class="d-flex flex-wrap align-items-end gap-2">
+            <div>
+                <label for="academic_year" class="form-label mb-1">Academic year</label>
+                <select id="academic_year" name="academic_year" class="form-select" required>
+                    <?php foreach ($academicYears as $year): ?>
+                        <option value="<?= h($year) ?>" <?= $year === $academicYear ? 'selected' : '' ?>>
+                            <?= h($year) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Show summary</button>
+        </form>
     </div>
+
+    <p class="text-muted small mb-3">
+        Working-post totals use the records in the working-post table, which does not store an academic year.
+    </p>
+    <?php if (!$isAcademicYearValid): ?>
+        <div class="alert alert-warning" role="alert">
+            The requested academic year is not available. Showing <?= h($academicYear) ?>.
+        </div>
+    <?php endif; ?>
 
     <?php
     $reportTypes = [

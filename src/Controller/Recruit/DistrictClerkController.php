@@ -998,6 +998,59 @@ class DistrictClerkController extends AppController
         $this->set('vacancies', $vacancies);
     }
 
+    public function nonteachingDataCheck()
+    {
+        $this->Authorization->skipAuthorization();
+        $this->viewBuilder()->setLayout('recruit-district-clerk');
+
+        $udiseCodeInput = $this->request->getQuery('udise_code');
+        $udiseCode = is_scalar($udiseCodeInput) ? trim((string)$udiseCodeInput) : '';
+        $isSearchSubmitted = $this->request->getQuery('udise_code') !== null;
+        $isValidUdiseCode = preg_match('/^\d{1,20}$/', $udiseCode) === 1;
+        $isSchoolInDistrict = false;
+
+        $dataSets = [
+            'sanctionedPosts' => [],
+            'workingPosts' => [],
+            'ddoVacancies' => [],
+        ];
+
+        if ($isSearchSubmitted && $isValidUdiseCode) {
+            $connection = ConnectionManager::get('default');
+            $school = $connection->execute(
+                'SELECT 1
+                FROM schools s
+                INNER JOIN clusters c ON c.code = s.cluster_code
+                INNER JOIN blocks b ON b.code = c.block_code::int
+                WHERE CAST(s.udise_code AS VARCHAR) = ?                   
+                LIMIT 1',
+                [$udiseCode]
+            )->fetch('assoc');
+            $isSchoolInDistrict = $school !== false;
+
+            if ($isSchoolInDistrict) {
+                $dataSets['sanctionedPosts'] = $connection->execute(
+                    'SELECT * FROM nonteaching_sanch_post_master WHERE schcd = ? ORDER BY id',
+                    [$udiseCode]
+                )->fetchAll('assoc');
+                $dataSets['workingPosts'] = $connection->execute(
+                    'SELECT * FROM nonteaching_working_post_details WHERE school_udise_id = ? ORDER BY id',
+                    [$udiseCode]
+                )->fetchAll('assoc');
+                $dataSets['ddoVacancies'] = $connection->execute(
+                    'SELECT * FROM ddo_vacant_master WHERE school_udise_code = ? ORDER BY id',
+                    [$udiseCode]
+                )->fetchAll('assoc');
+            }
+        }
+
+        $this->set('udiseCode', $udiseCode);
+        $this->set('isSearchSubmitted', $isSearchSubmitted);
+        $this->set('isValidUdiseCode', $isValidUdiseCode);
+        $this->set('isSchoolInDistrict', $isSchoolInDistrict);
+        $this->set('dataSets', $dataSets);
+    }
+
     public function postAdvertisementAuditLogs()
     {
         $this->Authorization->skipAuthorization();

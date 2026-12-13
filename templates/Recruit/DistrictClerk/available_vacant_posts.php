@@ -34,6 +34,9 @@
               Staff Onboarding Logs
             </a>
      
+               <a class="nav-link " href="<?= $this->Url->build(['prefix' => 'Recruit', 'controller' => 'DistrictClerk', 'action' => 'nonteachingDataCheck']); ?>">
+              Non-teaching Data Check
+            </a>
 
          
          

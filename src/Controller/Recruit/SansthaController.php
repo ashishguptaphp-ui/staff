@@ -5690,9 +5690,8 @@ public function processVacacySinglePublish(){
         $this->Authorization->skipAuthorization();
         $this->viewBuilder()->setLayout('recruit-sanstha');
 
-       $year = '2024-25';
-       $schoolsTable = TableRegistry::getTableLocator()->get('Schools');
-       $schools = $schoolsTable->find()
+        $schoolsTable = TableRegistry::getTableLocator()->get('Schools');
+        $schools = $schoolsTable->find()
                     ->select(['udise_code', 'school_name', 'highest_class'])
                     ->where(['sanstha_code' => $this->username])
                     ->distinct(['udise_code'])
@@ -5703,6 +5702,52 @@ public function processVacacySinglePublish(){
                     ->all();
 
         Log::debug('postSummary loaded ' . $schools->count() . ' schools.');
+
+        $connection = ConnectionManager::get('default');
+        $academicYearRows = $connection->execute(
+            'SELECT DISTINCT n.ac_year
+            FROM nonteaching_sanch_post_master n
+            WHERE EXISTS (
+                SELECT 1
+                FROM schools s
+                WHERE s.sanstha_code = ?
+                    AND CAST(s.udise_code AS VARCHAR) = n.schcd
+            )
+            ORDER BY n.ac_year DESC',
+            [$this->username]
+        )->fetchAll('assoc');
+        $academicYears = array_map(
+            static function (array $row): string {
+                return (string)$row['ac_year'];
+            },
+            $academicYearRows
+        );
+
+        if ($academicYears === []) {
+            $now = FrozenTime::now();
+            $yearStart = (int)$now->format('Y');
+            if ((int)$now->format('n') < 4) {
+                $yearStart--;
+            }
+            $academicYears[] = sprintf(
+                '%d-%02d',
+                $yearStart,
+                ($yearStart + 1) % 100
+            );
+        }
+
+        $academicYearInput = $this->request->getQuery('academic_year');
+        $isAcademicYearValid = $academicYearInput === null;
+        $academicYear = $academicYears[0];
+        if ($academicYearInput !== null) {
+            $requestedAcademicYear = is_scalar($academicYearInput)
+                ? trim((string)$academicYearInput)
+                : '';
+            $isAcademicYearValid = in_array($requestedAcademicYear, $academicYears, true);
+            if ($isAcademicYearValid) {
+                $academicYear = $requestedAcademicYear;
+            }
+        }
 
         $summaries = [
             'secondary' => [],
@@ -5724,7 +5769,7 @@ public function processVacacySinglePublish(){
             $prefix = $highestClass === 12 ? 'HS' : 'S';
             foreach ($this->getSchoolPostStrength(
                 (string)$school->udise_code,
-                $year,
+                $academicYear,
                 $prefix
             ) as $post) {
 
@@ -5752,7 +5797,7 @@ public function processVacacySinglePublish(){
                     $school,
                     $highestClass,
                     'S',
-                    $year
+                    $academicYear
                 );
                 $summaries['higher_secondary'][] = $row;
                
@@ -5764,7 +5809,9 @@ public function processVacacySinglePublish(){
         }
 
         $this->set('summaries', $summaries);
-        $this->set('academicYear', '2025-26');
+        $this->set('academicYear', $academicYear);
+        $this->set('academicYears', $academicYears);
+        $this->set('isAcademicYearValid', $isAcademicYearValid);
     }
 
     private function buildSchoolPostSummaryRow(
