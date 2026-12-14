@@ -3207,7 +3207,7 @@ $(document).ready(function() {
             let forwardId = $("#app_id").text().trim();
             formData.append('app_id', forwardId);
             formData.append('action', 'forward');
-            formData.append('remark', 'app_remark');
+            formData.append('remark', $('#app_remark').val());
             formData.append('_csrfToken', $('meta[name="csrfToken"]').attr('content'));
             $.ajax({
                 url: '<?= $this->Url->build(["controller" => "DistrictSuperintendent", "action" => "staffOnboardForward"]); ?>',

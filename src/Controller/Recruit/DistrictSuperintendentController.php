@@ -1452,7 +1452,7 @@ $soaSubquery = $this->fetchTable('StaffOnboardingAppointments')
                                    $onboard->id,
                                    'forward_sup',
                                     $userId,
-                                    $data['forword_remark'] ?? null,
+                                    $data['remark'] ?? null,
                                     $fileName ?? null,
                                 )) {
                 throw new \RuntimeException('Unable to save approval document in application log');
