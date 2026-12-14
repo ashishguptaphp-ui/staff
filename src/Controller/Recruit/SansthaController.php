@@ -2525,6 +2525,7 @@ if ($courtorderDate) {
             }
             $outward_number = trim($outward_number);
         }
+         
 
         if ($postAdvertisementId === '') {
             return $this->advertisementJsonResponse(['success' => false, 'message' => 'Advertisement ID is required'], 400);
@@ -2658,7 +2659,6 @@ if ($courtorderDate) {
         }
 
         $expectedUploads = [
-            'advApprovelFile:' => ['document_type' => 'advApprovelFile', 'udise_code' => null],
             'resolutionFile:' => ['document_type' => 'resolutionFile', 'udise_code' => null],
             'CADetailsFile:' => ['document_type' => 'CADetailsFile', 'udise_code' => null],
         ];
@@ -2681,6 +2681,7 @@ if ($courtorderDate) {
             }
         }
 
+        
         $flatTokens = [];
         foreach ($uploadTokens as $documentType => $value) {
             if (in_array($documentType, ['sanch_manyata', 'smDetailsFile'], true)) {
@@ -2700,6 +2701,7 @@ if ($courtorderDate) {
         if (count($flatTokens) !== count($expectedUploads)) {
             return $this->advertisementJsonResponse(['success' => false, 'message' => 'Upload all required PDFs before submitting.'], 400);
         }
+         
         $tokenValues = [];
         foreach ($expectedUploads as $key => $expected) {
             $token = $flatTokens[$key] ?? null;
@@ -2709,6 +2711,10 @@ if ($courtorderDate) {
             $expectedUploads[$key]['token'] = $token;
             $tokenValues[] = $token;
         }
+
+        
+        Log::debug('School Level xyz12: ');
+
         if (count(array_unique($tokenValues)) !== count($tokenValues)) {
             return $this->advertisementJsonResponse(['success' => false, 'message' => 'The same PDF token cannot be used for multiple documents.'], 400);
         }
@@ -2717,6 +2723,7 @@ if ($courtorderDate) {
         foreach ($smDetailsChoices as $udise => $choice) {
             $normalizedChoices[(string)$udise] = (string)$choice;
         }
+         Log::debug('School Level xyz: ');
         ksort($normalizedChoices);
         ksort($flatTokens);
         $canonicalPayload = [
@@ -2748,6 +2755,8 @@ if ($courtorderDate) {
         $uploadTokensTable = TableRegistry::getTableLocator()->get('PostAdvertisementUploadTokens');
         $connection = ConnectionManager::get('default');
         $createdAt = time();
+
+        Log::debug('School Level abcd: ');
 
         try {
             $postAdvertisementId = $connection->transactional(function () use (

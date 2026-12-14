@@ -94,7 +94,8 @@ public function syncWorkingEmployeePostSummary(): Response
         }
 
         $saveResult = $this->saveWorkingEmployeePostSummaryData(
-            $apiData
+            $apiData,
+            $prefix
         );
 
         Log::info('Working employee post summary synchronized successfully: ' . json_encode($saveResult, JSON_THROW_ON_ERROR));
@@ -155,7 +156,7 @@ private function jsonError(string $message, int $status): Response
 /**
  * Insert or update working employee summary.
  */
-private function saveWorkingEmployeePostSummaryData(array $response): array
+private function saveWorkingEmployeePostSummaryData(array $response, string $prefix): array
 {
     if (
         empty($response['success']) ||
@@ -188,10 +189,12 @@ private function saveWorkingEmployeePostSummaryData(array $response): array
             $response,
             $sanstha,
             $sansthaCode,
+            $prefix,
             $summaryTable,
             $udiseTable,
             $schoolTable,
-            $postTable
+            $postTable,
+            $connection
         ) {
             // ---------------------------------
             // STEP 1: CHECK EXISTING SUMMARY
@@ -226,75 +229,142 @@ private function saveWorkingEmployeePostSummaryData(array $response): array
 
             $summaryId = $summaryEntity->id;
 
-            // ---------------------------------
-            // STEP 2: DELETE OLD CHILD RECORDS
-            // ---------------------------------
-            // deleteOrFail triggers the configured dependent
-            // association callbacks for schools and posts.
-
-            $oldUdises = $udiseTable->find()
+            $existingUdises = $udiseTable->find()
                 ->where(['summary_id' => $summaryId])
-                ->all();
+                ->all()
+                ->toArray();
 
-            foreach ($oldUdises as $oldUdise) {
-                $udiseTable->deleteOrFail($oldUdise);
+            $udiseByCode = [];
+            $udiseIds = [];
+            foreach ($existingUdises as $existingUdise) {
+                $udiseCode = (string)$existingUdise->udise;
+                $udiseByCode[$udiseCode] = $existingUdise;
+                $udiseIds[] = (int)$existingUdise->id;
             }
 
-            // ---------------------------------
-            // STEP 3: INSERT LATEST UDISE DATA
-            // ---------------------------------
+            $schoolKey = static function (
+                int $udiseId,
+                ?string $ddoCode,
+                ?string $schoolName
+            ): string {
+                return json_encode([
+                    $udiseId,
+                    $ddoCode,
+                    $ddoCode === null ? $schoolName : null
+                ], JSON_THROW_ON_ERROR);
+            };
+
+            $schoolByKey = [];
+            $existingSchools = [];
+            if ($udiseIds !== []) {
+                $existingSchools = $schoolTable->find()
+                    ->where(['udise_id IN' => $udiseIds])
+                    ->all()
+                    ->toArray();
+            }
+
+            $existingSchoolIds = [];
+            foreach ($existingSchools as $existingSchool) {
+                $existingSchoolIds[] = (int)$existingSchool->id;
+                $key = $schoolKey(
+                    (int)$existingSchool->udise_id,
+                    $existingSchool->ddo_code === null
+                        ? null
+                        : (string)$existingSchool->ddo_code,
+                    $existingSchool->school_name === null
+                        ? null
+                        : (string)$existingSchool->school_name
+                );
+                $schoolByKey[$key] = $existingSchool;
+            }
+
+            if ($existingSchoolIds !== []) {
+                $postTable->deleteAll([
+                    'school_id IN' => $existingSchoolIds,
+                    'prefix' => $prefix
+                ]);
+            }
 
             $udiseCount = 0;
             $schoolCount = 0;
             $postCount = 0;
 
             foreach ($sanstha['udises'] ?? [] as $udiseData) {
+                $udiseCodeInput = $udiseData['udise'] ?? null;
+                $udiseCode = is_scalar($udiseCodeInput)
+                    ? trim((string)$udiseCodeInput)
+                    : '';
+                if ($udiseCode === '') {
+                    throw new \InvalidArgumentException(
+                        'Working employee API response contains an empty UDISE code.'
+                    );
+                }
 
-                $udiseEntity = $udiseTable->newEntity([
+                $udiseDataToSave = [
                     'summary_id' => $summaryId,
-                    'udise' => $udiseData['udise'] ?? null,
+                    'udise' => $udiseCode,
                     'total_schools' => $udiseData['summary']['schools'] ?? 0,
                     'total_staff' => $udiseData['summary']['staff'] ?? 0
-                ]);
+                ];
 
+                $udiseEntity = $udiseByCode[$udiseCode] ?? null;
+                if ($udiseEntity) {
+                    $udiseEntity = $udiseTable->patchEntity($udiseEntity, $udiseDataToSave);
+                } else {
+                    $udiseEntity = $udiseTable->newEntity($udiseDataToSave);
+                }
                 $udiseEntity = $udiseTable->saveOrFail($udiseEntity);
 
                 $udiseId = $udiseEntity->id;
+                $udiseByCode[$udiseCode] = $udiseEntity;
+                if (!in_array((int)$udiseId, $udiseIds, true)) {
+                    $udiseIds[] = (int)$udiseId;
+                }
                 $udiseCount++;
 
-                // ---------------------------------
-                // STEP 4: INSERT SCHOOL DATA
-                // ---------------------------------
-
                 foreach ($udiseData['schools'] ?? [] as $schoolData) {
+                    $ddoCodeInput = $schoolData['ddoCode'] ?? null;
+                    $ddoCode = is_scalar($ddoCodeInput)
+                        ? trim((string)$ddoCodeInput)
+                        : null;
+                    $ddoCode = $ddoCode === '' ? null : $ddoCode;
+                    $schoolNameInput = $schoolData['schoolName'] ?? null;
+                    $schoolName = is_scalar($schoolNameInput)
+                        ? trim((string)$schoolNameInput)
+                        : null;
+                    $schoolName = $schoolName === '' ? null : $schoolName;
 
-                    $schoolEntity = $schoolTable->newEntity([
+                    $schoolDataToSave = [
                         'udise_id' => $udiseId,
-                        'school_udise_id' => $udiseData['udise'] ?? null,
-                        'ddo_code' => $schoolData['ddoCode'] ?? null,
-                        'school_name' => $schoolData['schoolName'] ?? null,
+                        'school_udise_id' => $udiseCode,
+                        'ddo_code' => $ddoCode,
+                        'school_name' => $schoolName,
                         'total_staff' => $schoolData['staff'] ?? 0
-                    ]);
+                    ];
 
+                    $key = $schoolKey((int)$udiseId, $ddoCode, $schoolName);
+                    $schoolEntity = $schoolByKey[$key] ?? null;
+                    if ($schoolEntity) {
+                        $schoolEntity = $schoolTable->patchEntity($schoolEntity, $schoolDataToSave);
+                    } else {
+                        $schoolEntity = $schoolTable->newEntity($schoolDataToSave);
+                    }
                     $schoolEntity = $schoolTable->saveOrFail($schoolEntity);
 
                     $schoolId = $schoolEntity->id;
+                    $schoolByKey[$key] = $schoolEntity;
                     $schoolCount++;
-
-                    // ---------------------------------
-                    // STEP 5: INSERT POST DATA
-                    // ---------------------------------
 
                     foreach ($schoolData['posts'] ?? [] as $postData) {
 
                         $postEntity = $postTable->newEntity([
                             'school_id' => $schoolId,
-                            'school_udise_id' => $udiseData['udise'] ?? null,
-                            'ddo_code' => $schoolData['ddoCode'] ?? null,
+                            'school_udise_id' => $udiseCode,
+                            'ddo_code' => $ddoCode,
                             'post_id' => $postData['postId'] ?? null,
                             'post_name' => $postData['postName'] ?? 'Unknown',
                             'total_staff' => $postData['staff'] ?? 0,
-                            'prefix' => $schoolData['prefix'] ?? null
+                            'prefix' => $prefix
                         ]);
 
                         $postTable->saveOrFail($postEntity);
@@ -302,6 +372,58 @@ private function saveWorkingEmployeePostSummaryData(array $response): array
                     }
                 }
             }
+
+            $connection->execute(
+                'UPDATE nonteaching_working_post_schools AS s
+                SET total_staff = COALESCE((
+                    SELECT SUM(d.total_staff)
+                    FROM nonteaching_working_post_details d
+                    WHERE d.school_id = s.id
+                ), 0)
+                WHERE EXISTS (
+                    SELECT 1
+                    FROM nonteaching_working_post_udises u
+                    WHERE u.id = s.udise_id
+                        AND u.summary_id = ?
+                )',
+                [$summaryId]
+            );
+            $connection->execute(
+                'UPDATE nonteaching_working_post_udises AS u
+                SET total_schools = (
+                    SELECT COUNT(*)
+                    FROM nonteaching_working_post_schools s
+                    WHERE s.udise_id = u.id
+                ),
+                total_staff = COALESCE((
+                    SELECT SUM(s.total_staff)
+                    FROM nonteaching_working_post_schools s
+                    WHERE s.udise_id = u.id
+                ), 0)
+                WHERE u.summary_id = ?',
+                [$summaryId]
+            );
+            $totals = $connection->execute(
+                'SELECT
+                    (SELECT COUNT(*)
+                    FROM nonteaching_working_post_udises
+                    WHERE summary_id = ?) AS total_udises,
+                    (SELECT COUNT(*)
+                    FROM nonteaching_working_post_schools s
+                    INNER JOIN nonteaching_working_post_udises u
+                        ON u.id = s.udise_id
+                    WHERE u.summary_id = ?) AS total_schools,
+                    (SELECT COALESCE(SUM(total_staff), 0)
+                    FROM nonteaching_working_post_udises
+                    WHERE summary_id = ?) AS total_staff',
+                [$summaryId, $summaryId, $summaryId]
+            )->fetch('assoc');
+            $summaryEntity = $summaryTable->patchEntity($summaryEntity, [
+                'total_udises' => (int)$totals['total_udises'],
+                'total_schools' => (int)$totals['total_schools'],
+                'total_staff' => (int)$totals['total_staff']
+            ]);
+            $summaryTable->saveOrFail($summaryEntity);
 
             return [
                 'operation' => $isNewSummary ? 'inserted' : 'updated',

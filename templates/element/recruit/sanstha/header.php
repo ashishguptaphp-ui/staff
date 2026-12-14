@@ -84,11 +84,11 @@ function isActiveMenu($controller, $action, $currentController, $currentAction, 
         <li class="nav-item">
          <a class="nav-link <?= isActiveMenu(
             'Sanstha',
-            'unifiedDataIntegration',
+            'unifiedDataIntegrationSync',
             $currentController,
             $currentAction,
             $currentPrefix
-           ) ?>" href="<?= $this->Url->build(['prefix' => 'Recruit', 'controller' => 'Sanstha', 'action' => 'unifiedDataIntegration']); ?>">🚀 डेटा एकत्रीकरण</a>
+           ) ?>" href="<?= $this->Url->build(['prefix' => 'Recruit', 'controller' => 'Sanstha', 'action' => 'unifiedDataIntegrationSync']); ?>">🚀 डेटा एकत्रीकरण</a>
         </li>
 
         <li class="nav-item">
