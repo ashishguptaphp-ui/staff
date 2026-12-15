@@ -1192,7 +1192,7 @@
      <!-- Header -->
     <div class="slide-header d-flex justify-content-between align-items-center">
         <div style="width:100%;">
-            <h5 class="mb-0"><i class="fas fa-arrow-trend-up me-1"></i> नवीन जाहिरात मंजुरी अर्ज </h5>
+            <h5 class="mb-0"><i class="fas fa-arrow-trend-up me-1"></i>  जाहिरात प्रसिद्ध केली आहे  </h5>
            
         </div>
         <button class="btn btn-sm btn-outline-danger startApplicationPublished-close-slider">X</button>
@@ -1204,6 +1204,19 @@
             <div id="plStep1">
                 <form id="plFormStep1" enctype="multipart/form-data">
                     <input type="hidden" id="pl_basic_data">
+                    <input type="hidden" id="plminority_sanstha" name="plminority_sanstha" value="<?= h($minority_sanstha) ?>">
+                    <div class="alert alert-light border mb-3">
+                        <div><strong>संस्थेचे नाव:</strong> <?= h($sanstha_name) ?></div>
+                        <div>
+                            <strong>अल्पसंख्याक स्थिती:</strong>
+                            <?php if (in_array((string)$minority_sanstha, ['2', '3'], true)): ?>
+                                अल्पसंख्याक संस्था<?= !empty($sanstha_minority_name) ? ' (' . h($sanstha_minority_name) . ')' : '' ?>
+                            <?php else: ?>
+                               <span class="badge rounded-pill bg-warning text-dark">Non-Minority Sanstha</span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
                     <div style="background: #fff; padding:10px;">       
         
 
@@ -1270,6 +1283,19 @@
              <div id="plStep2" class="d-none">
                 <form id="plFormStep2" enctype="multipart/form-data">
                     <input type="hidden" id="pl_basic_data">
+
+                        <div class="alert alert-light border mb-3">
+                        <div><strong>संस्थेचे नाव:</strong> <?= h($sanstha_name) ?></div>
+                        <div>
+                            <strong>अल्पसंख्याक स्थिती:</strong>
+                            <?php if (in_array((string)$minority_sanstha, ['2', '3'], true)): ?>
+                                अल्पसंख्याक संस्था<?= !empty($sanstha_minority_name) ? ' (' . h($sanstha_minority_name) . ')' : '' ?>
+                            <?php else: ?>
+                               <span class="badge rounded-pill bg-warning text-dark">Non-Minority Sanstha</span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    
                     <div style="background: #fff; padding:10px;">  
                         <table id="publishTable2" class="table table-bordered table-striped table-hover align-middle">
                             <thead class="table-light">
@@ -1278,7 +1304,7 @@
                                 <th>शाळेचे नाव</th> 
                                 <th>UDISE Code</th> 
                                 <th>पदाचे नाव</th>
-                                <th>श्रेणी</th>
+                                <th class="<?= in_array((string)$minority_sanstha, ['2', '3'], true) ? 'd-none' : '' ?>">श्रेणी</th>
                             
                             </tr>
                             </thead>
@@ -1287,6 +1313,33 @@
 
                         </table>                
                      </div>
+
+
+                      <div class="pdf-field mt-2">
+                        <h3 class="section-title">जाहिरात मान्यता जोडा./ जाहिरात विनंती पत्र </h3>
+                        <div class="row mt-1" >   
+                               <div class="col-md-3 mt-2">
+                                <label for="pladvApprovelFile" class="form-label marathi-label required-field">
+                                     जाहिरात मंजूरी पत्र 
+                                </label>                                
+                            </div>    
+                            <div class="col-md-3">
+                               <input type="file" id="pladvApprovelFile" name="pladvApprovelFile" class="form-control file-upload-check" accept=".pdf" required>
+                            </div>                      
+                                     
+                        </div>
+                        <div class="row mt-3">
+                            <div class="col-md-3 mt-2">
+                                <label for="pladvertisementFile" class="form-label marathi-label <?php if (!in_array((string)$minority_sanstha, ['2', '3'], false)) { ?>required-field<?php } ?>">
+                                   जाहिरात
+                                </label>                                    
+                            </div>     
+                            <div class="col-md-3">
+                                <input type="file" id="pladvertisementFile" name="pladvertisementFile" class="form-control file-upload-check" accept=".pdf" <?php if (!in_array((string)$minority_sanstha, ['2', '3'], false)) { ?>required<?php } ?>>
+                            </div>   
+                        </div>
+                        <hr/>                        
+                    </div> 
 
                     <!-- Remark -->
                         <div class="mb-3">
@@ -2616,29 +2669,31 @@ $('#approvedOrderPdfModal').on('hidden.bs.modal', function () {
                 let html = '';
 
                 $.each(vacancies, function (index, vacancy) {
+                    const categoryCell = isMinoritySanstha ? '' : `
+                        <td>
+                            <select
+                                class="form-select vacancy-published"
+                                data-vacancy-id="${vacancy.id}"
+                                data-school-level="${vacancy.school_level}">
+                                <option value="">श्रेणी निवडा </option>
+                                <option value="SC">SC</option>
+                                <option value="ST">ST</option>
+                                <option value="OBC">OBC</option>
+                                <option value="VJNT">VJNT</option>
+                                <option value="EWS">EWS </option>
+                                <option value="GENERAL">General</option>
+                            </select>
+                        </td>
+                    `;
 
                     html += `
-                        <tr>
+                        <tr data-vacancy-id="${vacancy.id}" data-school-level="${vacancy.school_level}">
                             <td class="vacancy-published111"
                                     data-vacancy-id="${vacancy.id}">${index + 1}</td>
                             <td>${vacancy.school_name}</td>
                             <td>${vacancy.udise_code}</td>
                             <td>${vacancy.post_name}</td> 
-                             <td>
-                                <select
-                                    class="form-select vacancy-published"
-                                    data-vacancy-id="${vacancy.id}"
-                                    data-school-level="${vacancy.school_level}">
-
-                                    <option value="">श्रेणी निवडा </option>
-                                    <option value="SC">SC</option>
-                                    <option value="ST">ST</option>
-                                    <option value="OBC">OBC</option>
-                                    <option value="VJNT">VJNT</option>
-                                    <option value="EWS">EWS </option>
-                                    <option value="GENERAL">General</option>
-                                </select>
-                            </td>                       
+                            ${categoryCell}
                         </tr>
                     `;
 
@@ -2656,41 +2711,28 @@ $('#approvedOrderPdfModal').on('hidden.bs.modal', function () {
                 let isValid = true;
                                 
 
-                $('.vacancy-published').each(function () {
+                $('#plSelectedVacancyList tr').each(function () {
+                    const row = $(this);
+                    const categorySelect = row.find('.vacancy-published');
+                    const category = categorySelect.length ? categorySelect.val() : '';
 
-                    let vacancyId = $(this).data('vacancy-id');
-                    let udiseCode = $(this).data('udise-code');   
-                    let category = $(this).val();
-
-
-                    if (!category) {
-
+                    if (!isMinoritySanstha && !category) {
                         isValid = false;
-
-                        $(this).addClass('is-invalid');
-
+                        categorySelect.addClass('is-invalid');
                     } else {
-
-                        $(this).removeClass('is-invalid');
-
+                        categorySelect.removeClass('is-invalid');
                     }
 
-
-                        selectedData.push({
-                            vacancy_id: vacancyId,
-                            udise_code: udiseCode,
-                            category: category,
-                            school_level: $(this).data('school-level')
-                            });           
-
-                    
+                    selectedData.push({
+                        vacancy_id: row.data('vacancy-id'),
+                        category: category,
+                        school_level: row.data('school-level')
+                    });
 
                 });
 
-                 if (!isValid) {
-
+                if (!isValid) {
                     alert('Please select category for every vacancy.');
-
                     return false;
                 }
 
@@ -2704,10 +2746,20 @@ $('#approvedOrderPdfModal').on('hidden.bs.modal', function () {
                 {
                   
                 let pl_remark = $('#pl_remark').val();
+                const approvalLetterFile = $('#pladvApprovelFile')[0].files[0];
+                const advertisementFile = $('#pladvertisementFile')[0].files[0];
+                if (!approvalLetterFile) {
+                    alert('कृपया जाहिरात मंजूरी पत्र अपलोड करा.');
+                    return;
+                }
                 let formData = new FormData();
 
                     formData.append('post_advertisement_id',$('#pl_basic_data').val());
                     formData.append('school_level', selectedData[0].school_level);
+                    formData.append('pladvApprovelFile', approvalLetterFile);
+                    if (advertisementFile) {
+                        formData.append('pladvertisementFile', advertisementFile);
+                    }
 
                     selectedData.forEach(function (item, index) {
                         formData.append(

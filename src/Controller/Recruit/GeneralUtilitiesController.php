@@ -1197,7 +1197,7 @@ public function getStaffOnboardingDetails()
                                 </div>                
                                 <div class="col-md-6">
                                     <div >
-                                       '.$this->getdocumentFileLink($appointmentData['staff_onboarding_documents'],'order').'
+                                       '.$this->getdocumentFileLink($appointmentData['staff_onboarding_documents'],'court_order').'
                                     </div>
                                 </div>
                             </div>                    
@@ -3484,7 +3484,7 @@ private function onBoardingAuditHistoryHtml(iterable $auditLogs): string
              $fullName  = $user?->full_name ?? '';        
             
             $html .= '
-                <div class="timeline ' . $position . '">
+                <div class="timeline ' . $position . '" data-id="'.$log->id.'">
                     <div class="card">
                         <div class="card-body p-4">
 
