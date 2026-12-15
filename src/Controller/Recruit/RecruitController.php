@@ -249,7 +249,7 @@ class RecruitController extends AppController
                 //exit;
                 if($loggedInMobile){
                     $user_id = $user->id;
-                    $userOtpsTable = TableRegistry::getTableLocator()->get('UserOtps');
+                    $userOtpsTable = TableRegistry::getTableLocator()->get('NtrUserOtps');
 
                     $otp = 123456;//random_int(100000, 999999);
                     //$otp = random_int(100000, 999999);
@@ -500,7 +500,7 @@ class RecruitController extends AppController
                 //exit;
                 if($loggedInMobile){
                     $user_id = $user->id;
-                    $userOtpsTable = TableRegistry::getTableLocator()->get('UserOtps');
+                    $userOtpsTable = TableRegistry::getTableLocator()->get('NtrUserOtps');
 
                     $otp = 123456;//random_int(100000, 999999);
                     //$otp = random_int(100000, 999999);
@@ -563,7 +563,7 @@ class RecruitController extends AppController
             for ($i = 1; $i <= 6; $i++) {
                 $otp .= $this->request->getData("otp_$i");
             }
-             $userOtpsTable = TableRegistry::getTableLocator()->get('UserOtps');
+             $userOtpsTable = TableRegistry::getTableLocator()->get('NtrUserOtps');
 
 
 
